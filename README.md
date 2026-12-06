@@ -10,9 +10,10 @@ U.S. Transportation and Freight Logistics, Professional Edition 2026: a static s
 2. Name it, for example `freight-logistics-academy`. Choose **Public** (GitHub Pages is free for public repositories). Tick **Add a README file**, then **Create repository**.
 3. On the repository page click **Add file → Upload files**.
 4. Open this folder on your computer, select **everything inside it** (not the folder itself) and drag it onto the upload area.
-   - The browser uploader accepts up to **100 files at a time**. The site has 194 files, so upload in two rounds:
-     - **Round 1:** the `assets`, `book`, `tools` and `weather` folders plus the files `index.html`, `paths.html`, `404.html`, `README.md` (replace the README when asked).
-     - **Round 2:** the `equipment`, `fmcsa`, `handbook` and `paperwork` folders.
+   - The browser uploader accepts up to **100 files at a time**. The site has 207 files, so upload in three rounds:
+     - **Round 1:** the `assets`, `book` and `weather` folders plus the files `index.html`, `paths.html`, `404.html`, `README.md` (replace the README when asked).
+     - **Round 2:** the `equipment`, `fmcsa`, `handbook` and `tools` folders.
+     - **Round 3:** the `paperwork` and `logistics` folders.
    - Click **Commit changes** after each round.
 5. Go to **Settings → Pages**. Under **Build and deployment** choose **Source: Deploy from a branch**, **Branch: `main`**, folder **`/ (root)`**, and click **Save**.
 6. Wait 1–2 minutes and refresh the Pages settings. Your link appears at the top:

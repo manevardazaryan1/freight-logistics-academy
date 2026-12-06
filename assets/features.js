@@ -8,7 +8,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function pad(n){return (n<10?'0':'')+n}
 function dkey(d){d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function pageBy(u){for(var i=0;i<PAGES.length;i++)if(PAGES[i].u===u)return PAGES[i];return null}
-var MODN={home:'Home',book:'Study Book',equip:'Equipment',paper:'Paperwork',fmcsa:'FMCSA Rules',hb:'Mastery Curriculum',tools:'Study tools'};
+var MODN={logi:'Logistics Beyond Trucking',home:'Home',book:'Study Book',equip:'Equipment',paper:'Paperwork',fmcsa:'FMCSA Rules',hb:'Mastery Curriculum',tools:'Study tools'};
 var typing=function(e){return e.target.closest&&e.target.closest('input,textarea,select,[contenteditable]')};
 
 /* ---------- toast ---------- */
@@ -204,7 +204,7 @@ if($('#db-kpis')){
   var studi=PAGES.filter(function(p){return p.s}),dn=studi.filter(function(p){return D[p.u]}).length,days=Object.keys(A).length;
   var dq=0,dt=0;Object.keys(DR).forEach(function(c){dq+=DR[c][0];dt+=DR[c][1]});
   $('#db-kpis').innerHTML=[[streak(),'day streak'],[dn+' / '+studi.length,'pages studied'],[days,'days active'],[Object.keys(CK).length,'checklist ticks'],[dt?Math.round(dq/dt*100)+'%':'–','drill accuracy'],[EX.length?EX[EX.length-1].s+'/'+EX[EX.length-1].n:'–','last exam']].map(function(k){return '<div><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div>'}).join('');
-  var mods=[['book','Study Book','../book/index.html'],['equip','Equipment','../equipment/index.html'],['paper','Paperwork','../paperwork/index.html'],['fmcsa','FMCSA Rules','../fmcsa/index.html'],['hb','Curriculum','../handbook/index.html']];
+  var mods=[['book','Study Book','../book/index.html'],['equip','Equipment','../equipment/index.html'],['paper','Paperwork','../paperwork/index.html'],['logi','Logistics','../logistics/index.html'],['fmcsa','FMCSA Rules','../fmcsa/index.html'],['hb','Curriculum','../handbook/index.html']];
   $('#db-rings').innerHTML=mods.map(function(m){var ps=studi.filter(function(p){return p.m===m[0]}),n=ps.filter(function(p){return D[p.u]}).length,pct=ps.length?n/ps.length:0,C=2*Math.PI*34;
     return '<a class="ring" href="'+m[2]+'"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" class="rt"/>'+(pct>0?'<circle cx="42" cy="42" r="34" class="rv" stroke-dasharray="'+(C*pct).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 42 42)"/>':'')+'<text x="42" y="47" text-anchor="middle">'+Math.round(pct*100)+'%</text></svg><b>'+m[1]+'</b><span>'+n+' of '+ps.length+'</span></a>'}).join('');
   var heat='',today=new Date(),start=new Date(today);start.setDate(start.getDate()-(7*16-1)-start.getDay());

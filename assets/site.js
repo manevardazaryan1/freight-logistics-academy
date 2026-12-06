@@ -199,7 +199,7 @@ if(ex){var box=$('.exambox',ex);
 
 /* ---------- global search ---------- */
 var q=$('#ls-q'),res=$('#ls-results'),IDX=null,loading=false,scope='all';
-var MODN={book:'Study Book',equip:'Equipment',paper:'Paperwork',fmcsa:'FMCSA Rules',hb:'Mastery Curriculum',home:'Site'};
+var MODN={logi:'Logistics',book:'Study Book',equip:'Equipment',paper:'Paperwork',fmcsa:'FMCSA Rules',hb:'Mastery Curriculum',home:'Site'};
 function ensure(cb){if(IDX)return cb();if(window.LP_SEARCH){IDX=window.LP_SEARCH;return cb()}if(loading)return;loading=true;
   var s=document.createElement('script');s.src=LP.base+'assets/search-index.js';s.onload=function(){IDX=window.LP_SEARCH||[];loading=false;cb()};document.head.appendChild(s)}
 function doSearch(){
@@ -218,7 +218,7 @@ function doSearch(){
   });
   out.sort(function(a,b){return b.score-a.score});
   var h='<div class="rin"><h2>'+out.length+' result'+(out.length===1?'':'s')+' for \u201c'+esc(raw)+'\u201d</h2><div class="filt">';
-  ['all','book','equip','paper','fmcsa','hb'].forEach(function(k){if(k==='all'||counts[k])h+='<button data-s="'+k+'" class="'+(scope===k?'on':'')+'">'+(k==='all'?'Everything':MODN[k])+' ('+(counts[k]||0)+')</button>'});
+  ['all','book','equip','paper','logi','fmcsa','hb'].forEach(function(k){if(k==='all'||counts[k])h+='<button data-s="'+k+'" class="'+(scope===k?'on':'')+'">'+(k==='all'?'Everything':MODN[k])+' ('+(counts[k]||0)+')</button>'});
   h+='</div>';
   out.slice(0,60).forEach(function(o){
     var sn=esc(o.snip);words.forEach(function(w){sn=sn.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>')});

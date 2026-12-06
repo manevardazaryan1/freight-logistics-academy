@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<radialGradient id="a" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#8f74ff" stop-opacity=".42"/><stop offset="1" stop-color="#b9a6ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="b" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2dc6ad" stop-opacity=".3"/><stop offset="1" stop-color="#7fe3d1" stop-opacity="0"/></radialGradient>
+<radialGradient id="c" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#5b8cff" stop-opacity=".32"/><stop offset="1" stop-color="#9cc3ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="d" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#c0cc1f" stop-opacity=".2"/><stop offset="1" stop-color="#e4ec8f" stop-opacity="0"/></radialGradient>
+<radialGradient id="e" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#c86ee6" stop-opacity=".22"/><stop offset="1" stop-color="#f3b4f0" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1600" height="1000" fill="#efedf7"/>
+<ellipse cx="1250" cy="80" rx="620" ry="420" fill="url(#a)"/>
+<ellipse cx="300" cy="0" rx="560" ry="380" fill="url(#c)"/>
+<ellipse cx="1500" cy="560" rx="420" ry="360" fill="url(#b)"/>
+<ellipse cx="760" cy="180" rx="380" ry="260" fill="url(#e)"/>
+<ellipse cx="120" cy="760" rx="420" ry="340" fill="url(#d)"/>
+<ellipse cx="900" cy="980" rx="620" ry="300" fill="url(#a)" opacity=".5"/>
+</svg>

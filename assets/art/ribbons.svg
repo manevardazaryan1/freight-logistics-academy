@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#efe9ff"/><stop offset=".45" stop-color="#e6ecff"/><stop offset="1" stop-color="#e3f7f2"/></linearGradient>
+<linearGradient id="r1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".35" stop-color="#c084fc"/><stop offset=".6" stop-color="#7dd3fc"/><stop offset="1" stop-color="#5eead4"/></linearGradient>
+<linearGradient id="r2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa" stop-opacity=".9"/><stop offset=".5" stop-color="#f0abfc" stop-opacity=".7"/><stop offset="1" stop-color="#93c5fd" stop-opacity=".8"/></linearGradient>
+<linearGradient id="r3" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5eead4" stop-opacity=".85"/><stop offset=".5" stop-color="#a5b4fc" stop-opacity=".6"/><stop offset="1" stop-color="#e4ec8f" stop-opacity=".7"/></linearGradient>
+<linearGradient id="hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="g1" cx="80%" cy="10%" r="60%"><stop offset="0" stop-color="#c4b5fd" stop-opacity=".9"/><stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/></radialGradient>
+<radialGradient id="g2" cx="10%" cy="100%" r="55%"><stop offset="0" stop-color="#99f6e4" stop-opacity=".8"/><stop offset="1" stop-color="#99f6e4" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1200" height="520" fill="url(#bg)"/><rect width="1200" height="520" fill="url(#g1)"/><rect width="1200" height="520" fill="url(#g2)"/>
+<path d="M640 520C700 380 760 260 900 200S1120 120 1200 60V520Z" fill="url(#r2)" opacity=".55"/>
+<path d="M560 -20C690 90 760 160 880 300S1080 520 1200 470V-20Z" fill="url(#r1)" opacity=".42"/>
+<path d="M760 -20C800 120 900 210 1010 250S1180 300 1220 360V-20Z" fill="url(#r3)" opacity=".55"/>
+<path d="M900 -20C930 80 1000 140 1080 170S1190 200 1220 230" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="10" stroke-linecap="round"/>
+<path d="M620 520C690 420 770 330 900 300" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="6" stroke-linecap="round"/>
+<ellipse cx="1040" cy="120" rx="170" ry="60" fill="url(#hl)" opacity=".5" transform="rotate(-18 1040 120)"/>
+</svg>

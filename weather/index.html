@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freight Weather Risk Map: county level</title>
+<meta name="description" content="Live U.S. trucking weather risk map: every state split into regions rated GO, CAUTION or NO-GO from Open-Meteo forecasts and National Weather Service warnings.">
+<style>
+/* VOICE: a dispatcher's weather command screen, calm and exact
+   IDEA: an operations radar wall - the country as a live board of go / caution / no-go regions
+   PICTURE: the U.S. map split into weather cells, wind streaks moving across it
+   COLOUR: night navy ground, teal go, amber caution, signal red no-go
+   LAYOUT: map fills the screen, control panel on the right, time scrubber under the map */
+:root{color-scheme:dark;--bg:#070a08;--bg2:#0d1411;--panel:#0e1411;--line:#1f2a24;--ink:#eaf3ee;--muted:#8d9b93;--brand:#7fb2ee;
+--go:#2fbf71;--ca:#f2b134;--no:#ef4b4f;--teal:#4cc3b2;--glow:rgba(76,195,178,.35)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 700px at 30% 20%,#10243f 0%,var(--bg) 60%);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+a{color:var(--brand)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"></head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 18px;background:rgba(7,17,31,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.brand svg{width:34px;height:34px}
+.brand b{display:block;font:800 17px/1.1 system-ui;letter-spacing:-.01em}
+.brand small{color:var(--muted);font-size:12px}
+.status{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);font:700 12.5px system-ui}
+.status i{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.status.live i{background:var(--go);box-shadow:0 0 0 0 rgba(47,191,113,.6);animation:ping 1.8s infinite}
+.status.demo i{background:var(--ca)}
+.status.err i{background:var(--no)}
+@keyframes ping{70%{box-shadow:0 0 0 9px rgba(47,191,113,0)}100%{box-shadow:0 0 0 0 rgba(47,191,113,0)}}
+.top .sp{flex:1}.srcs{display:flex;flex-wrap:wrap;gap:6px}.src{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);font:600 12px system-ui;color:var(--muted)}.src .d{width:8px;height:8px;border-radius:50%;background:#8d9b93}.src .d.ok{background:var(--go)}.src .d.wait{background:var(--ca)}.src .d.bad{background:var(--no)}.src.bad{color:#ffb3b5;border-color:#6b2a2d;background:#2a1215}.chip.nd{background:#3a4640;color:#fff}#notlive{position:absolute;top:56px;left:50%;transform:translateX(-50%) rotate(-2deg);z-index:4;pointer-events:none;padding:8px 18px;border:3px solid #ff6b6e;border-radius:10px;color:#ff8a8d;font:900 22px system-ui;letter-spacing:.12em;background:rgba(42,18,21,.75);box-shadow:0 0 30px rgba(229,72,77,.4)}
+.upd{color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:600 13.5px system-ui;cursor:pointer;text-decoration:none;transition:border-color .2s,background .2s,transform .12s}
+.btn:hover{border-color:var(--teal)}.btn:active{transform:scale(.97)}
+.btn:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.btn.pri{background:linear-gradient(135deg,#0e7569,#047857);border-color:transparent}
+</style>
+<header class="top">
+  <a class="brand" href="../index.html" title="Back to Freight Logistics Academy"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="wxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a0d0b"/><stop offset=".55" stop-color="#065f46"/><stop offset="1" stop-color="#10b981"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#wxg)"/><circle cx="32" cy="32" r="20" fill="none" stroke="#ffffff" stroke-width="3" opacity=".5"/><circle cx="32" cy="32" r="11" fill="none" stroke="#ffffff" stroke-width="3"/><path d="M32 32L48 18" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="32" r="3" fill="#fff"/></svg>
+    <span><b>Freight Weather Risk Map</b><small>Every U.S. county: roll, slow down or wait</small></span></a>
+  <span class="sp"></span>
+  <span class="status" id="status"><i></i><span>Loading</span></span><span class="srcs" id="srcs"></span>
+  <span class="upd" id="upd"></span>
+  <button class="btn" id="refresh" type="button">&#8635; Refresh</button>
+  <a class="btn" href="../index.html">Academy</a>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;min-height:calc(100vh - 61px)}
+.mapwrap{position:relative;padding:14px 14px 0;display:flex;flex-direction:column;gap:10px}
+.mapbox{position:relative;flex:1;min-height:420px;border-radius:18px;overflow:hidden;background:radial-gradient(800px 500px at 50% 40%,#0e2340,#081426);border:1px solid var(--line);box-shadow:inset 0 0 80px rgba(0,0,0,.45)}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#map:active{cursor:grabbing}
+#wind{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
+.cty{transition:fill .5s ease}
+.cty.nd{fill:#3a4640}.cty.l0{fill:#1d6b4c}.cty.l1{fill:#e0a127}.cty.l2{fill:#e5484d}
+.cty.l2{filter:url(#glow)}
+.cty.tor{fill:#ff2e63;animation:torf 1.2s ease-in-out infinite alternate}
+@keyframes torf{to{fill:#b3124a}}
+.cmesh{fill:none;stroke:rgba(7,17,31,.75);stroke-width:.35;pointer-events:none;opacity:.45}
+.hz{pointer-events:none;fill:url(#hatchA)}.hz.l2{fill:url(#hatch);animation:hzp 2.4s ease-in-out infinite}
+@keyframes hzp{50%{opacity:.35}}
+.ap{pointer-events:none;stroke-width:.8;vector-effect:non-scaling-stroke}.ap.l1{fill:rgba(240,170,40,.78);stroke:#ffd27a}.ap.l2{fill:rgba(229,72,77,.85);stroke:#ffb3b5;filter:url(#glow)}.ap.tor{fill:rgba(255,46,99,.95);stroke:#fff;stroke-width:1.4;stroke-dasharray:4 3;animation:dash 1s linear infinite,torf2 1.1s ease-in-out infinite alternate}@keyframes torf2{to{fill:rgba(179,18,74,.95)}}
+.selst{fill:none;stroke:#fff;stroke-width:2.2;pointer-events:none;filter:drop-shadow(0 0 8px rgba(255,255,255,.7))}
+.hlc{fill:rgba(255,255,255,.18);stroke:#fff;stroke-width:1.4;pointer-events:none;vector-effect:non-scaling-stroke}
+.tring circle{fill:none;stroke:#ff2e63;stroke-width:1.6;animation:ring 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center;vector-effect:non-scaling-stroke}
+.tring .core{fill:#fff;stroke:none;animation:none}
+@keyframes ring{0%{transform:scale(1);opacity:1}100%{transform:scale(6);opacity:0}}
+#scan{position:absolute;inset:0;pointer-events:none;background:conic-gradient(from 0deg at 50% 55%,rgba(76,195,178,.16),transparent 14%);animation:spin 7s linear infinite;mix-blend-mode:screen;border-radius:18px}
+.empty{color:var(--muted);font-size:13px;border:0!important;background:none!important;padding:0!important}
+.states{fill:none;stroke:rgba(230,237,247,.55);stroke-width:.9;pointer-events:none}
+.nation{fill:none;stroke:rgba(127,178,238,.65);stroke-width:1.4;pointer-events:none;filter:drop-shadow(0 0 6px rgba(127,178,238,.45))}
+.hit.sel{fill:rgba(255,255,255,.06);stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 8px rgba(255,255,255,.5))}
+@keyframes dash{to{stroke-dashoffset:-10}}
+.lab{font:700 9px system-ui;fill:rgba(230,237,247,.85);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:rgba(7,17,31,.85);stroke-width:2.5px}
+.maptools{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap}
+.maptools .btn{min-height:36px;background:rgba(12,27,48,.85)}.maptools .btn[aria-pressed=false]{opacity:.5}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:rgba(7,17,31,.8);border:1px solid var(--line);font:600 12.5px system-ui}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.sweep{position:absolute;inset:0;display:grid;place-items:center;background:rgba(7,17,31,.55);backdrop-filter:blur(2px);z-index:5;transition:opacity .5s}
+.sweep.hide{opacity:0;pointer-events:none}
+.radar{position:relative;width:180px;height:180px;border-radius:50%;border:2px solid rgba(76,195,178,.5);background:repeating-radial-gradient(circle,rgba(76,195,178,.12) 0 1px,transparent 1px 30px)}
+.radar::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(76,195,178,.55),transparent 25%);animation:spin 1.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sweep p{margin:14px 0 0;text-align:center;font:600 14px system-ui;color:var(--muted)}
+#tip{position:absolute;z-index:6;pointer-events:none;max-width:300px;padding:12px 14px;border-radius:14px;background:rgba(9,20,37,.96);border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.45);font-size:13px;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
+#tip.on{opacity:1;transform:none}
+#tip h4{margin:0 0 6px;font:800 14.5px system-ui}
+#tip .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;color:var(--muted)}#tip .kv b{color:var(--ink);font-weight:700}
+#tip ul{margin:8px 0 0;padding-left:16px}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font:800 11px system-ui;letter-spacing:.04em;color:#070a08}
+.chip.l0{background:var(--go)}.chip.l1{background:var(--ca)}.chip.l2{background:var(--no);color:#fff}.chip.nd{background:#3a4c66;color:#fff}
+.timebar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;margin-bottom:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.timebar .when{font:800 15px system-ui;white-space:nowrap}.timebar .when small{display:block;font:600 11.5px system-ui;color:var(--muted)}
+#hour{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;--p:0%}
+#hour::-webkit-slider-runnable-track{height:8px;border-radius:999px;background:linear-gradient(90deg,#047857,var(--teal)) 0/var(--p) 100% no-repeat,#1f2a24}
+#hour::-moz-range-track{height:8px;border-radius:999px;background:#1f2a24}#hour::-moz-range-progress{height:8px;border-radius:999px;background:var(--teal)}
+#hour::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#fff;border:3px solid var(--teal);box-shadow:0 0 14px var(--glow)}
+#hour::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--teal)}
+.ticks{grid-column:2;display:flex;justify-content:space-between;font:600 11px system-ui;color:var(--muted);margin-top:-6px}
+</style>
+<main class="app">
+<section class="mapwrap">
+  <div class="mapbox" id="mapbox">
+    <svg id="map" role="img" aria-label="Map of every U.S. county rated go, caution or no-go from National Weather Service alerts"></svg>
+    <canvas id="wind" aria-hidden="true"></canvas><div id="scan" aria-hidden="true"></div><div id="notlive" hidden>NOT LIVE &middot; SAVED NWS LIST</div>
+    <div class="maptools"><button class="btn" id="reset" type="button">&#8962; Whole country</button><button class="btn" id="tgWind" type="button" aria-pressed="true">Wind streaks</button><button class="btn" id="tgAlerts" type="button" aria-pressed="true">Alert stripes</button><button class="btn" id="tgLabels" type="button" aria-pressed="true">State labels</button><button class="btn" id="tgSweep" type="button" aria-pressed="true">Radar sweep</button></div>
+    <div class="legend"><span><i style="background:#dcdbe8;border:1px solid #c9c6da"></i>NO DATA</span><span><i style="background:var(--go)"></i>GO</span><span><i style="background:var(--ca)"></i>CAUTION</span><span><i style="background:var(--no)"></i>NO-GO</span><span><i style="background:repeating-linear-gradient(45deg,var(--no) 0 2px,transparent 2px 5px);border:1px solid var(--no)"></i>Under NWS alert</span><span><i style="background:#ff2e63;border-radius:50%"></i>Tornado warning</span></div>
+    <div id="tip" role="tooltip"></div>
+    <div class="sweep" id="sweep"><div><div class="radar"></div><p id="loadmsg">Scanning 3,100 counties&hellip;</p></div></div>
+  </div>
+  <div class="timebar">
+    <button class="btn pri" id="play" type="button" aria-label="Play forecast">&#9654; Play 72 h</button>
+    <div><input type="range" id="hour" min="0" max="71" step="1" value="0" aria-label="Forecast hour"><div class="ticks"><span>Now</span><span>+18 h</span><span>+36 h</span><span>+54 h</span><span>+71 h</span></div></div>
+    <div class="when" id="when">Now<small></small></div>
+  </div>
+</section>
+
+<style>
+.panel{border-left:1px solid var(--line);background:linear-gradient(180deg,rgba(15,32,56,.9),rgba(9,20,37,.95));padding:16px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 61px);overflow:auto;position:sticky;top:61px}
+.panel h2{font:800 13px system-ui;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cnt{padding:12px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);position:relative;overflow:hidden}
+.cnt b{display:block;font:800 28px/1 system-ui;font-variant-numeric:tabular-nums}
+.cnt span{font:700 11.5px system-ui;color:var(--muted)}
+.cnt::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px}
+.cnt.c0 b{color:var(--go)}.cnt.c0::after{background:var(--go)}.cnt.c1 b{color:var(--ca)}.cnt.c1::after{background:var(--ca)}.cnt.c2 b{color:var(--no)}.cnt.c2::after{background:var(--no)}
+.sub{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.selrow{display:flex;gap:8px}
+.selrow select{flex:1;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:600 14.5px system-ui;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--teal) 50%),linear-gradient(135deg,var(--teal) 50%,transparent 50%);background-position:calc(100% - 18px) 19px,calc(100% - 13px) 19px;background-size:5px 5px;background-repeat:no-repeat}
+.card{padding:14px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);animation:rise .35s ease}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.card h3{margin:0 0 4px;font:800 19px system-ui;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.reg{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.reg li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid transparent;cursor:pointer;transition:border-color .2s,background .2s}
+.reg li:hover{border-color:var(--line);background:rgba(255,255,255,.06)}
+.reg .nm{font-weight:700;font-size:13.5px}.reg .why{grid-column:2/4;font-size:12px;color:var(--muted)}
+.reg a{font-size:12px;white-space:nowrap}
+.alerts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.alerts li{padding:10px 12px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);border-left:4px solid var(--ca);font-size:13px}
+.alerts li.l2{border-left-color:var(--no)}
+.alerts b{display:block;font-size:13.5px}.alerts small{color:var(--muted)}
+.empty{color:var(--muted);font-size:13px}
+.method{font-size:12.5px;color:var(--muted)}
+.method table{width:100%;border-collapse:collapse;margin:6px 0;font-size:12px}
+.method td,.method th{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+.method th{color:var(--ink)}
+#banner{padding:14px 16px;border-radius:16px;background:#2a1f0b;border:1px solid #6b5520;box-shadow:0 20px 50px rgba(0,0,0,.5);font-size:14px}
+#banner b{color:var(--ca)}
+#banner .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media (max-width:1000px){.app{grid-template-columns:1fr}.panel{position:static;max-height:none;border-left:0;border-top:1px solid var(--line)}.mapbox{min-height:56vh}}
+@media (max-width:600px){.top{padding:8px 12px}.brand small,.upd{display:none}.maptools .btn{min-height:34px;font-size:12px;padding:0 10px}.timebar{grid-template-columns:1fr}.ticks{grid-column:1}.legend{font-size:11.5px}}
+</style>
+<aside class="panel">
+<div id="banner" hidden role="alert"><b>Official NWS snapshot.</b> <span id="bannertxt">This Claude preview is not allowed to contact weather services. For live forecasts and NWS warnings, download the file <b>weather-risk-map.html</b> and open it in Chrome, Edge or Safari, or open the weather page on your GitHub Pages site.</span>
+  <div class="row"><button class="btn pri" id="retry" type="button">Try live data again</button><button class="btn" id="closeb" type="button">Close</button></div></div>
+  <div>
+    <h2>States right now</h2>
+    <div class="counts"><div class="cnt c0"><b id="n0">0</b><span>GO</span></div><div class="cnt c1"><b id="n1">0</b><span>CAUTION</span></div><div class="cnt c2"><b id="n2">0</b><span>NO-GO</span></div></div>
+    <p class="sub" id="regsum"></p>
+  </div>
+  <div>
+    <h2>Pick a state for county detail</h2>
+    <div class="selrow"><select id="pick" aria-label="Choose a state"><option value="">All states, worst first&hellip;</option></select></div>
+  </div>
+  <div id="detail"></div>
+  <div><h2>Active NWS alerts that affect trucks</h2><ul class="alerts" id="alerts"><li class="empty">Loading&hellip;</li></ul></div>
+  <div class="method"><h2>How regions are rated</h2>
+    <table><tr><th>Rating</th><th>Any of these at the region</th></tr>
+    <tr><td><span class="chip l2">NO-GO</span></td><td>County is under an NWS <b>warning</b>: Tornado, Winter Storm, Blizzard, Ice Storm, High Wind, Extreme Wind, Dust Storm, Snow Squall, Lake Effect Snow, Severe Thunderstorm, Flash Flood, Extreme Cold, Hurricane. In live mode also: forecast gusts 55 mph+, sustained wind 40 mph+, freezing rain or drizzle, snow 0.4 in/h+, visibility under 1/4 mile, thunderstorm with hail, 2 in+ of rain in 6 h.</td></tr>
+    <tr><td><span class="chip l1">CAUTION</span></td><td>County is under an NWS <b>advisory or watch</b>: Winter Weather, Wind, Dense or Freezing Fog, Freezing Rain, Wind Chill, Heat, and Winter Storm / High Wind / Tornado watches. In live mode also: forecast gusts 35&ndash;54 mph, sustained wind 30&ndash;39 mph, any snow, rain 0.1 in/h+ or 1 in+ in 6 h, fog or visibility under 1 mile, thunderstorm, precipitation at 20&ndash;33&deg;F (icing), 100&deg;F+ or &minus;10&deg;F and below.</td></tr>
+    <tr><td><span class="chip l0">GO</span></td><td>Only when live NWS alerts AND the forecast for every point in the county were received and show no hazard</td></tr><tr><td><span class="chip nd">NO DATA</span></td><td>Forecast not received (yet) and no alert: never shown as GO</td></tr></table>
+    <p>Thresholds are planning guides for loaded and empty tractor-trailers, not legal limits. Under <a href="https://www.ecfr.gov/current/title-49/section-392.14" target="_blank" rel="noopener noreferrer">49 CFR 392.14</a> drivers must use extreme caution in hazardous conditions and stop when it is unsafe to continue. High-profile empty trailers are at risk at lower wind speeds.</p>
+    <p>Forecast resolution: <b id="npts"></b> points, one per county plus extra points every 0.75&ndash;1&deg; inside very large counties; each county takes the worst point. Model: Open-Meteo &ldquo;GFS Seamless&rdquo; = NOAA GFS blended with NOAA&rsquo;s high-resolution RRFS over North America (this is not HRRR); the top bar shows the model the API actually accepted. A county is GO only when <b>every</b> one of its forecast points loaded and live NWS alerts are less than 15 minutes old; a partial county is NO DATA unless a hazard is found. Above 5,000 ft stricter limits apply (gusts 45 mph, snow 0.2 in/h = NO-GO). Checks: every forecast location must return all 78 hours (72 shown plus 6 so every hour has a full next-6-hour rain total) and all 8 variables, at a grid point within 0.2&deg; of the request (Open-Meteo answers with the centre of the model grid cell; the coarsest grid in the blend is GFS 0.25&deg;), or it is rejected and counted as no data. Saved runs are reused only if the point set, model and age match. After the main run, counties under alerts or hazards get a denser 0.3&deg; check (hazard-only, never needed for GO). Rain totals use the next 6 full hours (Open-Meteo values are totals for the preceding hour). Flood Warnings are NO-GO when the NWS text mentions roads, closures or evacuations, otherwise CAUTION. Tornado and severe thunderstorm watches come from the NWS county watch notices in the same alert feed; check <a href="https://www.spc.noaa.gov/products/watch/" target="_blank" rel="noopener noreferrer">SPC watches</a> for the full outline. Budget: Open-Meteo&rsquo;s free API allows under 10,000 calls a day and 5,000 an hour and is <b>non-commercial only</b>; this page stops at 9,000 a day / 4,500 an hour, counts every location as one call, saves a full run in the browser for 3 hours, and refreshes the forecast every 6 hours or when you press Refresh. A full run is about one call per forecast point (the point count is shown above). For business dispatch use, buy an Open-Meteo API plan and paste the key here: <input id="omkey" type="password" autocomplete="off" placeholder="Open-Meteo API key" style="height:34px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);padding:0 10px;width:200px">. NWS alerts refresh every 5 minutes; NWS alerts refresh every 5 minutes. Not covered: measured pavement temperature, live road closures and chain laws (use the 511 link), and route-specific grades. Weather data alone cannot show that a particular road is safe. A county marked GO means no hazard was found in the alerts and forecast for that county; it is <b>not</b> a judgement that a particular road or route is safe. NWS alerts count as fresh only if the last successful download is under 15 minutes old; after that GO turns to NO DATA. Precision: NWS alerts are matched to counties by their official county codes. Some NWS zones cover only part of a county (a mountain range or a ridge, for example), so the whole county is coloured and the alert text names the exact zone. Data: forecasts from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (NOAA and other national weather models), warnings from the <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">National Weather Service</a> API. Each region links to <a href="https://www.ventusky.com/" target="_blank" rel="noopener noreferrer">Ventusky</a> for animated radar and wind and to the official NWS point forecast.</p></div>
+</aside>
+</main>
+
+
+
+<style>/* Light Studio theme for the weather map, matching the academy */
+:root{color-scheme:light;--bg:#f4f7f4;--bg2:#f2f6f3;--panel:rgba(255,255,255,.86);--line:#dde4de;--ink:#0a0d0b;--muted:#55605a;--brand:#065f46;
+  --go:#10b981;--ca:#f2c200;--no:#e5484d;--teal:#047857;--glow:rgba(31,86,224,.25);--ink-btn:#0a0d0b;
+  --font-ui:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --sh1:0 1px 2px rgba(4,24,14,.05);--sh2:0 12px 30px -14px rgba(4,30,18,.22),0 2px 6px rgba(4,24,14,.05)}
+body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3CradialGradient id='a' cx='88%25' cy='0%25' r='55%25'%3E%3Cstop offset='0' stop-color='%236ee7b7' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%236ee7b7' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='b' cx='0%25' cy='100%25' r='55%25'%3E%3Cstop offset='0' stop-color='%23dfe87a' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23dfe87a' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='c' cx='10%25' cy='5%25' r='40%25'%3E%3Cstop offset='0' stop-color='%23c9d3cc' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23c9d3cc' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='d' cx='75%25' cy='85%25' r='40%25'%3E%3Cstop offset='0' stop-color='%2399f6e4' stop-opacity='.35'/%3E%3Cstop offset='1' stop-color='%2399f6e4' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='e' cx='45%25' cy='30%25' r='35%25'%3E%3Cstop offset='0' stop-color='%23c7d6ff' stop-opacity='.45'/%3E%3Cstop offset='1' stop-color='%23c7d6ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='f' cx='100%25' cy='55%25' r='35%25'%3E%3Cstop offset='0' stop-color='%23ddd0ff' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%23ddd0ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='%23edf1ed'/%3E%3Crect width='1600' height='1000' fill='url(%23c)'/%3E%3Crect width='1600' height='1000' fill='url(%23a)'/%3E%3Crect width='1600' height='1000' fill='url(%23b)'/%3E%3Crect width='1600' height='1000' fill='url(%23d)'/%3E%3Crect width='1600' height='1000' fill='url(%23e)'/%3E%3Crect width='1600' height='1000' fill='url(%23f)'/%3E%3Cg fill='none' stroke='%23064e3b' stroke-opacity='.05' stroke-width='1.2'%3E%3Cpath d='M-40 70 L0 80 L40 90 L80 99 L120 106 L160 110 L200 111 L240 109 L280 106 L320 101 L360 97 L400 93 L440 91 L480 90 L520 90 L560 91 L600 92 L640 91 L680 89 L720 85 L760 78 L800 70 L840 61 L880 53 L920 47 L960 43 L1000 42 L1040 45 L1080 50 L1120 57 L1160 66 L1200 74 L1240 82 L1280 87 L1320 90 L1360 92 L1400 92 L1440 91 L1480 90 L1520 90 L1560 92 L1600 95'/%3E%3Cpath d='M-40 178 L0 182 L40 183 L80 181 L120 177 L160 172 L200 167 L240 162 L280 159 L320 157 L360 156 L400 157 L440 157 L480 157 L520 155 L560 151 L600 145 L640 138 L680 130 L720 123 L760 117 L800 113 L840 112 L880 115 L920 121 L960 129 L1000 138 L1040 147 L1080 155 L1120 161 L1160 164 L1200 166 L1240 166 L1280 164 L1320 163 L1360 162 L1400 163 L1440 165 L1480 168 L1520 172 L1560 175 L1600 178'/%3E%3Cpath d='M-40 248 L0 242 L40 236 L80 230 L120 226 L160 224 L200 222 L240 223 L280 223 L320 223 L360 221 L400 218 L440 213 L480 207 L520 199 L560 192 L600 187 L640 184 L680 183 L720 186 L760 192 L800 200 L840 210 L880 219 L920 228 L960 234 L1000 238 L1040 240 L1080 240 L1120 238 L1160 236 L1200 234 L1240 234 L1280 235 L1320 237 L1360 240 L1400 243 L1440 244 L1480 244 L1520 242 L1560 236 L1600 229'/%3E%3Cpath d='M-40 293 L0 290 L40 288 L80 288 L120 288 L160 289 L200 288 L240 285 L280 281 L320 275 L360 269 L400 263 L440 258 L480 255 L520 255 L560 258 L600 264 L640 273 L680 282 L720 292 L760 301 L800 308 L840 312 L880 314 L920 313 L960 311 L1000 308 L1040 306 L1080 304 L1120 304 L1160 305 L1200 307 L1240 309 L1280 311 L1320 311 L1360 308 L1400 303 L1440 296 L1480 287 L1520 277 L1560 268 L1600 260'/%3E%3Cpath d='M-40 354 L0 354 L40 354 L80 352 L120 349 L160 345 L200 339 L240 334 L280 329 L320 327 L360 327 L400 330 L440 336 L480 345 L520 355 L560 365 L600 374 L640 381 L680 385 L720 387 L760 386 L800 384 L840 380 L880 377 L920 374 L960 373 L1000 373 L1040 374 L1080 376 L1120 377 L1160 377 L1200 374 L1240 370 L1280 363 L1320 354 L1360 345 L1400 336 L1440 329 L1480 324 L1520 322 L1560 324 L1600 328'/%3E%3Cpath d='M-40 418 L0 414 L40 410 L80 405 L120 401 L160 399 L200 399 L240 403 L280 409 L320 417 L360 427 L400 438 L440 447 L480 454 L520 458 L560 460 L600 459 L640 456 L680 452 L720 447 L760 444 L800 441 L840 441 L880 441 L920 442 L960 443 L1000 442 L1040 440 L1080 436 L1120 430 L1160 422 L1200 413 L1240 405 L1280 398 L1320 393 L1360 392 L1400 394 L1440 399 L1480 406 L1520 414 L1560 422 L1600 430'/%3E%3Cpath d='M-40 473 L0 472 L40 472 L80 476 L120 482 L160 490 L200 500 L240 510 L280 519 L320 527 L360 531 L400 533 L440 531 L480 528 L520 523 L560 518 L600 513 L640 510 L680 508 L720 507 L760 508 L800 508 L840 508 L880 507 L920 503 L960 497 L1000 490 L1040 482 L1080 474 L1120 468 L1160 463 L1200 462 L1240 464 L1280 469 L1320 477 L1360 486 L1400 495 L1440 503 L1480 509 L1520 513 L1560 515 L1600 515'/%3E%3Cpath d='M-40 555 L0 563 L40 573 L80 583 L120 592 L160 599 L200 603 L240 605 L280 603 L320 599 L360 593 L400 587 L440 582 L480 577 L520 575 L560 574 L600 574 L640 574 L680 574 L720 573 L760 570 L800 565 L840 558 L880 551 L920 544 L960 538 L1000 534 L1040 533 L1080 535 L1120 541 L1160 548 L1200 558 L1240 567 L1280 576 L1320 582 L1360 587 L1400 589 L1440 589 L1480 587 L1520 586 L1560 584 L1600 584'/%3E%3Cpath d='M-40 664 L0 671 L40 675 L80 676 L120 674 L160 670 L200 663 L240 657 L280 650 L320 645 L360 641 L400 640 L440 639 L480 639 L520 640 L560 639 L600 636 L640 632 L680 627 L720 620 L760 614 L800 608 L840 605 L880 604 L920 607 L960 612 L1000 620 L1040 630 L1080 640 L1120 649 L1160 656 L1200 661 L1240 663 L1280 663 L1320 661 L1360 658 L1400 656 L1440 654 L1480 654 L1520 655 L1560 657 L1600 660'/%3E%3Cpath d='M-40 745 L0 740 L40 733 L80 726 L120 718 L160 712 L200 708 L240 705 L280 705 L320 705 L360 705 L400 705 L440 704 L480 700 L520 696 L560 690 L600 684 L640 679 L680 676 L720 676 L760 679 L800 684 L840 693 L880 702 L920 712 L960 722 L1000 729 L1040 734 L1080 736 L1120 736 L1160 734 L1200 730 L1240 727 L1280 725 L1320 723 L1360 723 L1400 725 L1440 726 L1480 728 L1520 728 L1560 726 L1600 722'/%3E%3Cpath d='M-40 786 L0 779 L40 774 L80 771 L120 770 L160 771 L200 771 L240 772 L280 771 L320 769 L360 765 L400 760 L440 755 L480 751 L520 748 L560 748 L600 751 L640 757 L680 765 L720 775 L760 785 L800 794 L840 802 L880 807 L920 809 L960 809 L1000 806 L1040 802 L1080 798 L1120 794 L1160 792 L1200 791 L1240 792 L1280 793 L1320 794 L1360 794 L1400 792 L1440 788 L1480 782 L1520 774 L1560 766 L1600 757'/%3E%3Cpath d='M-40 836 L0 836 L40 837 L80 838 L120 839 L160 837 L200 835 L240 831 L280 827 L320 823 L360 821 L400 821 L440 824 L480 830 L520 838 L560 848 L600 858 L640 867 L680 875 L720 880 L760 882 L800 881 L840 878 L880 874 L920 868 L960 864 L1000 861 L1040 859 L1080 858 L1120 859 L1160 859 L1200 859 L1240 858 L1280 855 L1320 849 L1360 842 L1400 834 L1440 826 L1480 819 L1520 814 L1560 812 L1600 813'/%3E%3Cpath d='M-40 907 L0 906 L40 905 L80 902 L120 899 L160 896 L200 894 L240 894 L280 897 L320 903 L360 911 L400 920 L440 930 L480 940 L520 947 L560 952 L600 954 L640 953 L680 950 L720 944 L760 938 L800 933 L840 929 L880 926 L920 925 L960 924 L1000 925 L1040 925 L1080 924 L1120 921 L1160 916 L1200 910 L1240 903 L1280 895 L1320 889 L1360 884 L1400 883 L1440 884 L1480 889 L1520 896 L1560 905 L1600 915'/%3E%3Cpath d='M-40 971 L0 969 L40 967 L80 968 L120 971 L160 976 L200 984 L240 993 L280 1003 L320 1012 L360 1019 L400 1024 L440 1026 L480 1025 L520 1021 L560 1015 L600 1008 L640 1002 L680 996 L720 993 L760 991 L800 990 L840 990 L880 991 L920 990 L960 988 L1000 984 L1040 978 L1080 972 L1120 965 L1160 959 L1200 955 L1240 954 L1280 956 L1320 961 L1360 968 L1400 977 L1440 987 L1480 996 L1520 1004 L1560 1009 L1600 1012'/%3E%3C/g%3E%3C/svg%3E") center top/cover fixed no-repeat;color:var(--ink);font-family:var(--font-ui)}
+a{color:var(--brand)}
+.top{background:rgba(255,255,255,.74);backdrop-filter:saturate(1.4) blur(18px);-webkit-backdrop-filter:saturate(1.4) blur(18px);border-bottom:1px solid #dde4de;box-shadow:0 6px 24px -18px rgba(4,30,18,.35)}
+.brand{color:var(--ink)}.brand b{font-family:var(--font-ui)}.brand small{color:var(--muted)}
+.brand svg{border-radius:11px;box-shadow:0 10px 20px -10px #047857}
+.brand svg rect:first-child{fill:url(#wxg)}
+.status{background:#fff;border-color:var(--line);color:var(--ink);box-shadow:var(--sh1)}
+.srcs .src{background:#fff;border-color:var(--line);color:var(--muted)}.src.bad{background:#fff0f1;border-color:#f7c7ca;color:#b42330}
+.btn{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:999px;box-shadow:var(--sh1);font-family:var(--font-ui)}
+.btn:hover{border-color:var(--brand)}
+.btn.pri{background:var(--ink-btn);color:#fff;border-color:var(--ink-btn)}
+.upd{color:var(--muted)}
+.mapbox{background:linear-gradient(160deg,#ffffff,#ebf5ef);border:1px solid rgba(220,228,222,.9);box-shadow:var(--sh2);border-radius:24px}
+.cell,.cty{stroke:#fff}
+.cty.l0{fill:#34c38f}.cty.l1{fill:#f2c200}.cty.l2{fill:#e5484d}.cty.nd{fill:#d3dcd5}.cty.part{fill-opacity:.42}
+.cty.l2{filter:none}
+.cty.tor{fill:#c2255c}
+@keyframes torf{to{fill:#8e1a45}}
+.cmesh{stroke:rgba(255,255,255,.9)}
+.states{stroke:#ffffff;stroke-width:1.2}
+.nation{stroke:#86c9a8;filter:drop-shadow(0 4px 8px rgba(31,86,224,.25))}
+.lab{fill:#0a0d0b;stroke:rgba(255,255,255,.9);font-family:var(--font-ui)}
+.hz{fill:url(#hatchA)}.ap.l1{fill:rgba(242,194,0,.8);stroke:#c9a000}.ap.l2{fill:rgba(229,72,77,.82);stroke:#fff}
+#wind{mix-blend-mode:multiply}
+#scan{background:conic-gradient(from 0deg at 50% 55%,rgba(31,86,224,.12),transparent 14%);mix-blend-mode:multiply}
+.maptools .btn{background:rgba(255,255,255,.9)}.maptools .btn[aria-pressed=false]{opacity:.5}
+.legend{background:rgba(255,255,255,.9);border:1px solid var(--line);color:var(--ink);box-shadow:var(--sh1)}
+#notlive{background:rgba(255,255,255,.92);border-color:#e5484d;color:#d1343a;box-shadow:var(--sh2)}
+.sweep{background:rgba(243,247,244,.7)}
+.radar{border-color:rgba(31,86,224,.45);background:repeating-radial-gradient(circle,rgba(31,86,224,.1) 0 1px,transparent 1px 30px)}
+.radar::before{background:conic-gradient(from 0deg,rgba(31,86,224,.45),transparent 25%)}
+.sweep p{color:var(--muted)}
+#tip{background:rgba(255,255,255,.97);border:1px solid var(--line);color:var(--ink);box-shadow:0 18px 40px -14px rgba(4,30,18,.35)}
+#tip .kv b{color:var(--ink)}
+.chip.l0{background:#10b981;color:#fff}.chip.l1{background:#f2c200;color:#0a0d0b}.chip.l2{background:#e5484d;color:#fff}.chip.nd{background:#d3dcd5;color:#0a0d0b}
+.timebar{background:var(--panel);border:1px solid rgba(220,228,222,.9);box-shadow:var(--sh2);border-radius:20px}
+#hour::-webkit-slider-runnable-track{background:linear-gradient(90deg,#065f46,#047857) 0/var(--p) 100% no-repeat,#dde4de}
+#hour::-moz-range-track{background:#dde4de}#hour::-moz-range-progress{background:#047857}
+#hour::-webkit-slider-thumb{border-color:#065f46;box-shadow:0 0 12px rgba(31,86,224,.35)}#hour::-moz-range-thumb{border-color:#047857}
+.ticks{color:var(--muted)}
+.panel{background:rgba(255,255,255,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-left:1px solid var(--line)}
+.panel h2{color:var(--muted);font-family:var(--font-ui)}
+.cnt{background:#fff;border:1px solid var(--line);box-shadow:var(--sh1);border-radius:16px}
+.cnt.c1 b{color:#b59100}.cnt.c1::after{background:#f2c200}
+.selrow select{background-color:#fff;border-color:var(--line);color:var(--ink);background-image:linear-gradient(45deg,transparent 50%,#047857 50%),linear-gradient(135deg,#047857 50%,transparent 50%)}
+.card,.alerts li{background:#fff;border:1px solid var(--line);box-shadow:var(--sh1);border-radius:16px}
+.alerts li{border-left:4px solid #f2c200}.alerts li.l2{border-left-color:#e5484d}
+.reg li{background:#f5f8f5}.reg li:hover{background:#e9f4ed;border-color:var(--line)}
+.method td,.method th{border-bottom-color:var(--line)}
+#banner{background:#fff;border:1px solid #f1d0d2;color:var(--ink);box-shadow:var(--sh2);border-radius:18px}
+#banner b{color:#d1343a}
+#diag{background:#fff0f1!important;color:#7a1d23!important;border-color:#f1c2c5!important}
+@media (max-width:1000px){.panel{background:rgba(255,255,255,.85)}}
+
+:root{--bg:#edf1ed}
+</style><script>
+/* diagnostics: show any loading error on the page instead of failing silently */
+window.__wxErr=[];
+function __wxShow(msg){window.__wxErr.push(msg);var b=document.getElementById('diag');if(!b){b=document.createElement('div');b.id='diag';b.setAttribute('role','alert');b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99;padding:12px 14px;border-radius:12px;background:#2a1215;border:1px solid #6b2a2d;color:#ffd0d1;font:13px/1.5 system-ui;max-height:40vh;overflow:auto';document.body.appendChild(b)}
+ b.innerHTML='<b>Problem found while loading the map.</b> Please send a screenshot of this box:<br>'+window.__wxErr.map(function(m){return String(m).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}).join('<br>')+'<br><small>'+navigator.userAgent+' · '+location.protocol+'</small>'}
+addEventListener('error',function(e){if(e.target&&e.target.tagName&&/LINK|IMG/.test(e.target.tagName))return;__wxShow((e.message||'Resource failed: '+((e.target&&(e.target.src||e.target.href))||''))+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))},true);
+addEventListener('unhandledrejection',function(e){__wxShow('Unhandled: '+(e.reason&&e.reason.message||e.reason))});
+setTimeout(function(){if(!document.querySelector('#map path'))__wxShow('The map library or county shapes did not load in 20 seconds. Check the internet connection, and turn off any ad or script blocker for this page (it loads d3 and the county map from cdn.jsdelivr.net).')},20000);
+</script>
+<script>
+const SNAP_TIME='2026-12-05T22:35:00Z';
+// Official NWS watches, warnings and advisories that affect trucks, read from weather.gov (national WWA list) at 5:10 PM ET, Dec 5 2026; tornado, severe thunderstorm (incl. continuation statements) and watch products re-read at 5:39 PM ET; newest product 4:34 PM CST.
+// c: "ST:County|County;ST:County" . a: forecast zone wording when the alert covers only part of a county.
+const SNAP=[
+ ['Tornado Warning','2026-12-05T22:32Z','2026-12-05T23:00Z','OK:McCurtain','NWS Shreveport. Central McCurtain County: Broken Bow, Hochatown, Glover. Until 5:00 PM CST.'],
+ ['Tornado Warning','2026-12-05T22:32Z','2026-12-05T23:00Z','OK:Garvin|Cleveland|Pottawatomie|McClain','NWS Norman. Parts of Garvin, Cleveland, Pottawatomie and McClain counties (I-35, I-40). Until 5:00 PM CST.'],
+ ['Tornado Warning','2026-12-05T22:31Z','2026-12-05T22:45Z','TX:Panola|Shelby','NWS Shreveport. NW Shelby and S-central Panola: Timpson, Gary City. Until 4:45 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:28Z','2026-12-05T23:15Z','OK:Jefferson','NWS Norman. Hail to 1.50 in, gusts 60 mph. Until 5:15 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:26Z','2026-12-05T23:15Z','MO:Barry|McDonald','NWS Springfield. Hail to 1.50 in, gusts 60 mph (I-49). Until 5:15 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:25Z','2026-12-05T23:15Z','TX:Archer','NWS Norman. Hail to 1.00 in, gusts 60 mph. Until 5:15 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:24Z','2026-12-05T23:15Z','AR:Miller;TX:Bowie|Cass','NWS Shreveport. Hail to 1.00 in, gusts 60 mph, tornado possible (I-30 Texarkana). Until 5:15 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:21Z','2026-12-05T23:15Z','TX:Montague','NWS Fort Worth. Hail to 1.50 in, gusts 60 mph (US-287, US-81). Until 5:15 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:18Z','2026-12-05T23:00Z','OK:Le Flore','NWS Tulsa. Hail to 1.25 in, gusts 60 mph (US-59, US-271). Until 5:00 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:10Z','2026-12-05T23:00Z','OK:Garvin|Grady|Cleveland|McClain','NWS Norman. Hail to 1.50 in, gusts 60 mph (I-35, I-44). Until 5:00 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:34Z','2026-12-05T23:00Z','OK:Comanche|Kiowa','NWS Norman, continued 4:34 PM CST (Lawton, I-44). Until 5:00 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:34Z','2026-12-05T23:15Z','TX:King|Stonewall','NWS Lubbock, continued 4:34 PM CST (US-83, US-380). Until 5:15 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:31Z','2026-12-05T23:00Z','TX:Montague|Wise|Cooke','NWS Fort Worth, continued 4:31 PM CST (I-35, US-287, US-81). Until 5:00 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:30Z','2026-12-05T22:45Z','OK:Craig','NWS Tulsa, continued (I-44). Until 4:45 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:29Z','2026-12-05T22:45Z','TX:Wichita|Wilbarger|Clay|Hardeman;OK:Jackson|Harmon','NWS Norman, continued (Wichita Falls, US-287, I-44). Until 4:45 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:29Z','2026-12-05T22:45Z','AR:Benton','NWS Tulsa, continued (I-49 Bentonville-Rogers). Until 4:45 PM CST.'],
+ ['Severe Thunderstorm Warning','2026-12-05T22:25Z','2026-12-05T22:45Z','LA:Caddo|De Soto;TX:Panola','NWS Shreveport, continued (I-20, I-49). Until 4:45 PM CST.'],
+ ['Tornado Watch','2026-12-05T20:15Z','2026-12-06T04:00Z','OK:Cleveland|Grady|McClain|Pottawatomie|Pontotoc|Seminole|Atoka|Bryan|Coal|Hughes|Johnston|Marshall|Carter|Garvin|Jefferson|Love|Murray|Stephens|Comanche|Cotton|Jackson|Tillman|Choctaw|Latimer|Le Flore|Pittsburg|Pushmataha|McCurtain;TX:Archer|Baylor|Bowie|Camp|Cass|Clay|Collin|Cooke|Delta|Denton|Fannin|Foard|Franklin|Grayson|Gregg|Hardeman|Harrison|Hopkins|Hunt|Jack|Kaufman|Knox|Lamar|Marion|Montague|Morris|Rains|Red River|Rockwall|Smith|Titus|Upshur|Van Zandt|Wichita|Wilbarger|Wise|Wood|Young;AR:Hempstead|Howard|Little River|Miller|Polk|Scott|Sevier','Tornado Watch 708 until 10 PM CST (SPC). Southern Oklahoma, north and northeast Texas incl. Dallas-Fort Worth north and east suburbs, SW Arkansas (I-35, I-30, I-20, I-44).'],
+ ['Tornado Watch','2026-12-05T20:40Z','2026-12-06T02:00Z','TX:Borden|Callahan|Cottle|Dickens|Fisher|Garza|Haskell|Howard|Jones|Kent|King|Mitchell|Motley|Nolan|Scurry|Shackelford|Stonewall|Taylor|Throckmorton','Tornado Watch 709 until 8 PM CST (SPC). West-central Texas incl. Abilene, Big Spring, Sweetwater (I-20).'],
+ ['Tornado Watch','2026-12-05T21:10Z','2026-12-06T04:00Z','AR:Columbia|Lafayette|Nevada|Union;LA:Bienville|Bossier|Caddo|Claiborne|De Soto|Lincoln|Natchitoches|Red River|Sabine|Union|Webster;TX:Angelina|Cherokee|Nacogdoches|Panola|Rusk|Sabine|San Augustine|Shelby','Tornado Watch 710 until 10 PM CST (SPC). NW Louisiana incl. Shreveport, East Texas, south Arkansas (I-20, I-49, US-59).'],
+ ['Severe Thunderstorm Watch','2026-12-05T21:00Z','2026-12-06T06:00Z','OK:Adair|Beckham|Blaine|Caddo|Canadian|Cherokee|Creek|Custer|Delaware|Greer|Harmon|Haskell|Kingfisher|Kiowa|Lincoln|Logan|Mayes|McIntosh|Muskogee|Okfuskee|Oklahoma|Okmulgee|Payne|Rogers|Roger Mills|Sequoyah|Tulsa|Wagoner|Washita','Severe Thunderstorm Watch 711 until midnight CST (SPC). Central and NE Oklahoma incl. Oklahoma City and Tulsa (I-40, I-44, I-35).'],
+ ['Winter Storm Warning','2026-12-05T21:00Z','2026-12-07T00:00Z','CO:El Paso','Northern El Paso County / Monument Ridge / Rampart Range below 7,500 ft (I-25 Monument Hill). Snow 4-8 in, gusts to 55 mph, whiteouts possible.'],
+ ['Winter Storm Warning','2026-12-06T00:00Z','2026-12-07T00:00Z','CO:Elbert|Douglas|Adams|Arapahoe|Lincoln|Washington','Central and east Douglas, Elbert, Adams, Arapahoe, Lincoln, Washington plains (Castle Rock, Byers, Limon, Akron; I-70, I-25). Snow 5-9 in, gusts to 50 mph.'],
+ ['Winter Storm Warning','2026-12-06T01:00Z','2026-12-07T03:00Z','CO:Kit Carson','Kit Carson County (Burlington, I-70). Snow 2-7 in, blowing snow, visibility under 1 mile, near-blizzard possible Sunday morning.'],
+ ['Winter Storm Warning','2026-12-05T10:00Z','2026-12-06T00:00Z','ID:Franklin|Oneida|Bear Lake|Caribou|Power|Bannock|Bingham|Bonneville','SE Idaho highlands and ranges: Marsh and Arbon Highlands, Bear River Range, Bear Lake Valley, Blackfoot Mtns, Caribou Range (Preston, Malad, Soda Springs). Additional snow 2-4 in.'],
+ ['Winter Storm Warning','2026-12-05T12:00Z','2026-12-06T18:00Z','NE:Sioux;WY:Niobrara','Northern Sioux County NE and Niobrara County WY (Harrison, Lusk). Snow 3-8 in, gusts to 40 mph.'],
+ ['Winter Storm Warning','2026-12-05T12:00Z','2026-12-06T18:00Z','NE:Banner|Kimball;WY:Laramie','Banner and Kimball NE, East Laramie County WY (Kimball, Pine Bluffs; I-80). Snow 3-7 in, gusts to 40 mph.'],
+ ['Winter Storm Warning','2026-12-05T12:00Z','2026-12-06T18:00Z','WY:Albany|Platte','North Laramie Range (Garrett). Snow 4-10 in, gusts to 50 mph.'],
+ ['Winter Storm Warning','2026-12-05T12:00Z','2026-12-06T15:00Z','WY:Natrona','Casper Mountain. Snow 6-8 in.'],
+ ['Winter Storm Warning','2026-12-05T12:00Z','2026-12-06T12:00Z','WY:Fremont','Wind River Mountains East. Snow 5-7 in, 3-5 in over South Pass.'],
+ ['High Wind Warning','2026-12-05T12:00Z','2026-12-06T00:00Z','AK:Ketchikan Gateway','Ketchikan. SE winds 20-30 mph, gusts to 60 mph.'],
+ ['High Wind Warning','2026-12-06T18:00Z','2026-12-07T09:00Z','NY:Chautauqua|Erie','Chautauqua and Southern Erie (I-90, I-86). S winds 30-40 mph, gusts to 60 mph.'],
+ ['High Wind Warning','2026-12-07T00:00Z','2026-12-07T12:00Z','NY:Jefferson','Jefferson County (Watertown, I-81). S winds 30-40 mph, gusts to 60 mph.'],
+ ['High Wind Warning','2026-12-06T09:00Z','2026-12-06T21:00Z','OK:Cimarron;TX:Dallam|Hartley','Cimarron OK, Dallam and Hartley TX (US-287, US-87). NW winds 25-35 mph, gusts to 60 mph.'],
+ ['High Wind Warning','2026-12-06T09:00Z','2026-12-06T21:00Z','NM:Colfax|Union','Johnson and Bartlett Mesas incl. Raton Pass (I-25), Union County. N winds 35-45 mph, gusts to 60 mph, blowing snow, strong crosswinds.'],
+ ['Winter Weather Advisory','2026-12-05T21:00Z','2026-12-07T00:00Z','CO:Teller','Teller County, Rampart Range, Pikes Peak (Woodland Park, US-24). Snow 3-7 in, gusts to 50 mph.'],
+ ['Winter Weather Advisory','2026-12-06T03:00Z','2026-12-06T21:00Z','CO:Las Animas','Trinidad / Las Animas County (I-25 Raton approach). Snow 1-3 in, locally over 6 in east, gusts to 50 mph.'],
+ ['Winter Weather Advisory','2026-12-06T06:00Z','2026-12-06T21:00Z','CO:Prowers|Otero|Bent|Baca|Kiowa|Crowley','Southeast plains (Lamar, La Junta, Rocky Ford, Springfield). Snow 1-3 in, locally over 6 in, gusts to 55 mph.'],
+ ['Winter Weather Advisory','2026-12-06T01:00Z','2026-12-07T03:00Z','CO:Yuma|Cheyenne','Yuma and Cheyenne counties (Wray, Cheyenne Wells). Snow 1-4 in, blowing snow, gusts to 50 mph.'],
+ ['Winter Weather Advisory','2026-12-05T15:00Z','2026-12-06T18:00Z','CO:Denver|Boulder|Jefferson|Broomfield|Gilpin|Clear Creek|Summit|Park|Grand|Larimer|Weld|Morgan','Front Range, foothills and mountains (Denver NWS). Mountains 3-9 in, southern foothills 5-10 in, Denver/Boulder 2-5 in from 11 PM, Weld/Morgan 2-4 in.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T18:00Z','NE:Scotts Bluff|Dawes|Box Butte|Morrill|Cheyenne','Panhandle Nebraska (Scottsbluff, Alliance, Sidney; I-80). Snow 2-5 in.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T18:00Z','WY:Converse|Goshen','Converse, East Platte, Goshen, Laramie Range. Up to 6 in, gusts to 45 mph.'],
+ ['Winter Weather Advisory','2026-12-06T01:00Z','2026-12-06T18:00Z','WY:Carbon','Sierra Madre, Snowy Range, Carbon County, Shirley Basin, Arlington / Elk Mountain on I-80. Snow 1-7 in.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T15:00Z','WY:Johnson|Hot Springs|Washakie|Big Horn|Park|Sheridan|Campbell','Central and northern Wyoming basins and Bighorn Mountains (I-25 Buffalo, I-90). Snow 1-7 in.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T00:00Z','WY:Sublette|Lincoln','Upper Green River Basin, Salt River and Wyoming Ranges. Snow 2-4 in.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T12:00Z','MT:Big Horn|Carbon|Powder River|Rosebud','South-central Montana (Hardin, Red Lodge; I-90). Snow up to 5 in, gusts to 40 mph.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T01:00Z','MT:Gallatin|Madison','Gallatin, Madison and Centennial mountains. Up to 1 in.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T06:00Z','UT:Summit|Wasatch|Rich|Cache','Wasatch Back, Bear Lake, Bear River Valley (I-80 Parleys/Echo). Up to 3 in.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T12:00Z','UT:Daggett|Duchesne|Uintah','Uinta Mountains, Wasatch Plateau, Book Cliffs (US-40, US-191). Snow 4-10 in, gusts to 35 mph.'],
+ ['Winter Weather Advisory','2026-12-05T12:00Z','2026-12-06T12:00Z','AK:Skagway|Haines','Skagway and Haines (Klondike and Haines highways). Up to 6 in more.'],
+ ['Wind Advisory','2026-12-06T18:00Z','2026-12-07T06:00Z','PA:Erie','Erie County PA (I-90, I-79). S winds 20-30 mph, gusts to 55 mph.'],
+ ['Wind Advisory','2026-12-06T21:00Z','2026-12-07T09:00Z','NY:Niagara|Orleans|Monroe|Genesee|Wyoming|Livingston|Cattaraugus|Allegany|Yates|Seneca|Onondaga|Steuben|Schuyler|Tompkins|Madison|Cortland','Western and central NY (I-90, I-390, I-81, I-86). Gusts to 50 mph.'],
+ ['Wind Advisory','2026-12-07T00:00Z','2026-12-07T12:00Z','NY:Wayne|Cayuga|Oswego|Lewis|Ontario|Clinton|Franklin|St. Lawrence|Essex;VT:Grand Isle|Chittenden|Lamoille|Franklin|Orleans|Essex|Caledonia|Washington','Northern NY and Vermont (I-81, I-87, I-89). Gusts 45-55 mph.'],
+ ['Wind Advisory','2026-12-06T09:00Z','2026-12-06T21:00Z','TX:Sherman|Moore|Hansford|Hutchinson;OK:Texas','Panhandles (US-287, US-54). NW winds 20-30 mph, gusts to 50 mph.'],
+ ['Wind Advisory','2026-12-05T12:00Z','2026-12-07T16:00Z','HI:Maui|Hawaii','Maui and Big Island zones. E winds 20-30 mph, gusts to 45 mph.'],
+ ['High Wind Watch','2026-12-06T18:00Z','2026-12-07T06:00Z','TN:Johnson|Cocke|Greene|Unicoi|Carter|Blount|Sevier|Monroe','East Tennessee mountains. S winds 25-35 mph, gusts to 60 mph possible.'],
+ ['Dense Fog Advisory','2026-12-06T06:00Z','2026-12-06T18:00Z','CA:Fresno|Madera|Merced|Kings|Tulare|Kern','San Joaquin Valley (CA-99, I-5). Visibility 1/4 mile or less.'],
+ ['Dense Fog Advisory','2026-12-06T08:00Z','2026-12-06T20:00Z','CA:Yolo|Solano|Sacramento|El Dorado|Amador|San Joaquin|Stanislaus','Sacramento Valley and Delta (I-5, I-80, CA-99). Visibility 1/4 mile or less.'],
+ ['Dense Fog Advisory','2026-12-05T12:00Z','2026-12-06T18:00Z','WA:Walla Walla|Columbia','Blue Mountain foothills (US-12). Visibility 1/2 mile or less.'],
+ ['Freezing Fog Advisory','2026-12-05T12:00Z','2026-12-06T18:00Z','WA:Yakima','Yakima Valley (I-82). Visibility 1/2 mile or less, icy surfaces.'],
+ ['Dense Fog Advisory','2026-12-06T04:00Z','2026-12-06T13:00Z','FL:Walton|Holmes|Washington|Jackson|Calhoun|Gadsden|Leon|Madison|Wakulla|Taylor|Lafayette|Dixie|Franklin|Jefferson;AL:Coffee|Dale|Henry|Geneva|Houston','Florida Panhandle, Big Bend, SE Alabama (I-10, US-231). Visibility 1/4 mile or less.'],
+ ['Dense Fog Advisory','2026-12-06T04:00Z','2026-12-06T13:00Z','GA:Quitman|Clay|Randolph|Calhoun|Terrell|Dougherty|Lee|Worth|Turner|Tift|Ben Hill|Irwin|Early|Miller|Baker|Mitchell|Colquitt|Cook|Berrien|Seminole|Decatur|Grady|Thomas|Brooks|Lowndes|Lanier','South-central and SW Georgia (I-75 Tifton-Valdosta). Visibility 1/4 mile or less.'],
+ ['Dense Fog Advisory','2026-12-06T00:00Z','2026-12-06T13:00Z','AL:Mobile|Baldwin|Escambia|Conecuh|Butler|Crenshaw|Covington;FL:Escambia|Santa Rosa|Okaloosa','Coastal and inland south Alabama, NW Florida (I-10, I-65). Visibility 1/4 mile or less.'],
+ ['Dense Fog Advisory','2026-12-06T00:00Z','2026-12-06T12:00Z','MS:Hancock|Harrison|Jackson','Mississippi coast (I-10). Visibility 1/4 mile or less.'],
+ ['Dense Fog Advisory','2026-12-05T12:00Z','2026-12-05T23:00Z','CO:Yuma|Kit Carson|Cheyenne;KS:Cheyenne|Sherman|Thomas|Wallace|Logan|Greeley|Wichita;NE:Dundy','High Plains (I-70 Goodland-Burlington). Visibility 1/4 mile or less until 4 PM MST.'],
+ ['Dense Fog Advisory','2026-12-05T12:00Z','2026-12-05T23:00Z','SD:Roberts|Day|Codington|Grant|Deuel;MN:Traverse|Big Stone','NE South Dakota, west Minnesota (I-29). Visibility 1/4 mile or less until 5 PM CST.']
+];
+</script>
+<script type="module">
+import * as d3 from 'https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm';
+import * as topojson from 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm';
+import us from 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json/+esm';
+{
+const FIPS={"01":"AL","02":"AK","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":"DE","11":"DC","12":"FL","13":"GA","15":"HI","16":"ID","17":"IL","18":"IN","19":"IA","20":"KS","21":"KY","22":"LA","23":"ME","24":"MD","25":"MA","26":"MI","27":"MN","28":"MS","29":"MO","30":"MT","31":"NE","32":"NV","33":"NH","34":"NJ","35":"NM","36":"NY","37":"NC","38":"ND","39":"OH","40":"OK","41":"OR","42":"PA","44":"RI","45":"SC","46":"SD","47":"TN","48":"TX","49":"UT","50":"VT","51":"VA","53":"WA","54":"WV","55":"WI","56":"WY"};
+const W=975,H=610,HOURS=72,FETCH_H=HOURS+6,LV={'-1':'NO DATA',0:'GO',1:'CAUTION',2:'NO-GO'};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=d=>d.toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+const hm=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- geometry ---------- */
+const states=topojson.feature(us,us.objects.states).features.filter(f=>FIPS[f.id]);
+states.forEach(f=>{f.ab=FIPS[f.id];f.nm=f.properties.name});
+const counties=topojson.feature(us,us.objects.counties).features.filter(f=>FIPS[String(f.id).padStart(5,'0').slice(0,2)]);
+const nation=topojson.feature(us,us.objects.nation);
+const proj=d3.geoAlbersUsa().fitExtent([[10,10],[W-10,H-10]],{type:'FeatureCollection',features:states});
+const path=d3.geoPath(proj);
+const norm=s=>String(s).toLowerCase().replace(/\./g,'').replace(/\s+(county|parish|borough|census area|city and borough|municipality)$/,'').replace(/\s+/g,' ').trim();
+const CBY={},CIDX={};
+counties.forEach((f,i)=>{f.fips=String(f.id).padStart(5,'0');f.ab=FIPS[f.fips.slice(0,2)];f.nm=f.properties.name;f.i=i;const c=path.centroid(f);f.cx=c[0];f.cy=c[1];f.ll=d3.geoCentroid(f);f.bb=d3.geoBounds(f);f.km2=d3.geoArea(f)*6371*6371;CBY[f.ab+':'+norm(f.nm)]=f;CIDX[f.fips]=f});
+const ST={};states.forEach(f=>{ST[f.ab]={f,cty:counties.filter(c=>c.ab===f.ab)}});
+
+/* ---------- forecast points: every county centroid, plus a 0.5 degree grid inside large counties ---------- */
+const pts=[];
+function addPt(f,lon,lat){if(!isFinite(lon)||!isFinite(lat))return;const p=proj([lon,lat]);let x=p?p[0]:f.cx,y=p?p[1]:f.cy;if(!isFinite(x)||!isFinite(y)){x=-1000;y=-1000}pts.push({lon,lat,x,y,f:f.i,i:pts.length});f.pts.push(pts.length-1)}
+counties.forEach(f=>{f.pts=[];const c=d3.geoContains(f,f.ll)?f.ll:null;
+  if(f.km2>10000){const st=f.km2>40000?1:0.75,[[x0,y0],[x1,y1]]=f.bb;for(let lat=y0+st/2;lat<y1;lat+=st)for(let lon=x0+st/2;lon<x1;lon+=st)if(d3.geoContains(f,[lon,lat]))addPt(f,lon,lat)}
+  if(c&&!f.pts.length)addPt(f,c[0],c[1]);else if(c)addPt(f,c[0],c[1]);
+  if(!f.pts.length)addPt(f,f.ll[0],f.ll[1])});
+const delaunay=d3.Delaunay.from(pts,p=>p.x,p=>p.y);
+
+/* ---------- svg ---------- */
+const svg=d3.select('#map').attr('viewBox',`0 0 ${W} ${H}`).attr('preserveAspectRatio','xMidYMid meet');
+const defs=svg.append('defs');
+[['hatch','#ffffff',.55],['hatchA','#ffffff',.45]].forEach(([id,c,o])=>{const p=defs.append('pattern').attr('id',id).attr('width',5).attr('height',5).attr('patternUnits','userSpaceOnUse').attr('patternTransform','rotate(45)');p.append('rect').attr('width',1.6).attr('height',5).attr('fill',c).attr('opacity',o)});
+const glow=defs.append('filter').attr('id','glow').attr('x','-50%').attr('y','-50%').attr('width','200%').attr('height','200%');glow.append('feGaussianBlur').attr('stdDeviation',3).attr('result','b');const fm=glow.append('feMerge');fm.append('feMergeNode').attr('in','b');fm.append('feMergeNode').attr('in','SourceGraphic');
+const world=svg.append('g');
+const gCty=world.append('g');
+const gHatch=world.append('g');
+world.append('path').attr('class','cmesh').attr('d',path(topojson.mesh(us,us.objects.counties,(a,b)=>a!==b&&(a.id/1000|0)===(b.id/1000|0))));
+const gPoly=world.append('g');
+world.append('path').attr('class','states').attr('d',path(topojson.mesh(us,us.objects.states,(a,b)=>a!==b)));
+world.append('path').attr('class','nation').attr('d',path(nation));
+const gSel=world.append('g'),gRing=world.append('g'),gLab=world.append('g');
+const cty=gCty.selectAll('path').data(counties).join('path').attr('class','cty nd').attr('d',path);
+gLab.selectAll('text').data(states.filter(f=>path.area(f)>260)).join('text').attr('class','lab').attr('x',f=>path.centroid(f)[0]).attr('y',f=>path.centroid(f)[1]+3).text(f=>f.ab);
+if(!RM)cty.style('opacity',0).transition().delay(f=>Math.hypot(f.cx-W/2,f.cy-H/2)*2.2).duration(500).style('opacity',1);
+
+let ZT=d3.zoomIdentity;
+const zoom=d3.zoom().scaleExtent([1,16]).translateExtent([[0,0],[W,H]]).on('zoom',e=>{ZT=e.transform;world.attr('transform',ZT);const k=ZT.k;gLab.selectAll('text').attr('font-size',Math.max(9/k,10/Math.pow(k,.85))+'px');world.selectAll('.states').attr('stroke-width',.9/Math.sqrt(k));world.selectAll('.cmesh').attr('stroke-width',.35/k).style('opacity',k>2.2?.9:.45)});
+svg.call(zoom).on('dblclick.zoom',null);
+function zoomTo(f){const t=!f?d3.zoomIdentity:(()=>{const [[a,b],[c,d]]=path.bounds(f),k=Math.min(14,.85/Math.max((c-a)/W,(d-b)/H));return d3.zoomIdentity.translate(W/2,H/2).scale(k).translate(-(a+c)/2,-(b+d)/2)})();svg.transition().duration(RM?0:900).call(zoom.transform,t)}
+
+/* ---------- rating rules ---------- */
+const WX={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Heavy freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Heavy freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Heavy showers',82:'Violent showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Severe thunderstorm, hail'};
+const NOGO_EV=/^(Blizzard|Ice Storm|Winter Storm|High Wind|Extreme Wind|Tornado|Dust Storm|Flash Flood|Hurricane|Typhoon|Storm Surge|Avalanche|Snow Squall|Severe Thunderstorm|Tropical Storm|Lake Effect Snow|Extreme Cold) Warning$/i;
+const CAU_EV=/Advisory|Watch$|Excessive Heat Warning|Extreme Heat Warning|Wind Chill Warning|Flood Warning/i;
+const SKIP_EV=/Freeze|Frost|Beach|Rip Current|Surf|Marine|Gale|Small Craft|Coastal|Lakeshore|Hydrologic|Air Quality|Air Stagnation|Fire|Red Flag|Brisk|Hazardous Seas|Spray|Low Water|Outlook|Statement$|Message$/i;
+function alertLevel(ev,txt){if(/^Flood Warning$/i.test(ev))return /road|highway|interstate|route|street|impassable|closed|closure|evacuat|underpass|low water crossing/i.test(txt||'')?2:1;if(NOGO_EV.test(ev))return 2;if(SKIP_EV.test(ev))return -1;return CAU_EV.test(ev)?1:-1}
+// w: one forecast hour; rain6: precipitation total over the next 6 h (in)
+function rate(w,rain6,prev3,elev){let l=0;const mtn=elev>=1524;const r=[],up=(n,t)=>{if(n>l)l=n;r.push(t)};
+  if(w.g>=55||(mtn&&w.g>=45))up(2,`Gusts ${Math.round(w.g)} mph${mtn?' (mountain terrain)':''}`);else if(w.g>=35)up(1,`Gusts ${Math.round(w.g)} mph`);
+  if(w.ws>=40)up(2,`Sustained wind ${Math.round(w.ws)} mph (rollover risk)`);else if(w.ws>=30)up(1,`Sustained wind ${Math.round(w.ws)} mph (crosswind, high-profile risk)`);
+  if([56,57,66,67].includes(w.c))up(2,WX[w.c]);
+  if(w.s>=0.4||(mtn&&w.s>=0.2))up(2,`Snow ${w.s.toFixed(1)} in/h${mtn?' at '+Math.round(elev*3.281).toLocaleString()+' ft':''}`);else if(w.s>=0.04||[71,73,75,77,85,86].includes(w.c))up(1,'Snow');
+  if(w.vis!=null&&w.vis<400)up(2,'Visibility under 1/4 mi');else if((w.vis!=null&&w.vis<1609)||w.c===45||w.c===48)up(1,w.c===48?'Freezing fog':'Visibility under 1 mi / fog');
+  if(w.c===96||w.c===99)up(2,WX[w.c]);else if(w.c===95)up(1,'Thunderstorm / lightning');
+  if(rain6>=2)up(2,`${rain6.toFixed(1)} in rain in 6 h (flash-flood potential)`);else if(rain6>=1)up(1,`${rain6.toFixed(1)} in rain in 6 h`);
+  else if(w.p>=0.1&&w.s<0.04)up(1,`Rain ${w.p.toFixed(2)} in/h`);
+  if(w.p>0.005&&w.t<=33&&w.t>=20&&![56,57,66,67].includes(w.c))up(1,`Precipitation at ${Math.round(w.t)}°F (icing possible)`);
+  if(w.t<=32&&w.p<=0.005&&prev3>=0.02)up(1,`Below freezing after recent precipitation (refreeze / black ice possible)`);
+  if(w.t>=100)up(1,`Heat ${Math.round(w.t)}°F`);if(w.t<=-10)up(1,`Cold ${Math.round(w.t)}°F`);
+  return{l,r}}
+
+/* ---------- state ---------- */
+let ALERTS=[],MODE='snapshot',HOUR=0,selected=null,R=[],SR={},showAlerts=true,showWind=true;
+let T0=new Date();T0.setMinutes(0,0,0);
+const FC=new Array(pts.length);         // per point: {first:Date, h:[...]}
+const SRC={nws:{st:'wait'},fc:{st:'wait',done:0},zones:{st:'idle',done:0,total:0},model:''};
+function srcRender(){
+  const dot=s=>`<i class="d ${s}"></i>`;
+  if(MODE==='snapshot'){$('#srcs').innerHTML=`<span class="src bad">${dot('bad')}NOT LIVE · saved NWS list ${esc(fmt(new Date(SNAP_TIME)))} · no forecast</span>`;$('#notlive').hidden=false;const s=$('#status');s.className='status err';s.querySelector('span').textContent='Not live';return}
+  $('#notlive').hidden=true;
+  const n=SRC.nws,f=SRC.fc,z=SRC.zones,pct=Math.round(100*f.done/pts.length);
+  $('#srcs').innerHTML=`<span class="src ${n.st}">${dot(n.st)}NWS alerts: ${n.st==='ok'?'connected '+hm(n.at)+' · '+n.count:n.st==='bad'?'FAILED':'loading…'}</span>`+
+   `<span class="src ${f.st}">${dot(f.st)}Forecast: ${f.budget?'free daily/hourly limit reached, '+pct+'% loaded':f.st==='bad'&&!f.done?'FAILED':pct+'% of points'}${f.at?(f.cached?' · saved run from ':' · fetched ')+hm(f.at):''}${SRC.model?' · '+esc(SRC.model):''}${SRC.runs?' · '+esc(SRC.runs):''}${f.bad?' · '+f.bad+' rejected ('+esc(f.why||'')+')':''}${KEY()?'':' · '+usage().day.toLocaleString()+'/9,000 today'}</span>`+(SRC.focus?`<span class="src ${SRC.focus.done>=SRC.focus.total?'ok':'wait'}">${dot(SRC.focus.done>=SRC.focus.total?'ok':'wait')}Dense check in alert areas: ${SRC.focus.done}/${SRC.focus.total}</span>`:'')+
+   (z.total?`<span class="src ${z.done>=z.total?'ok':'wait'}">${dot(z.done>=z.total?'ok':'wait')}Exact areas: ${z.done}/${z.total}</span>`:'');
+  const s=$('#status');const full=n.st==='ok'&&f.st==='ok'&&f.done>=pts.length;s.className='status '+(full?'live':n.st==='ok'?'demo':'err');s.querySelector('span').textContent=full?'Live':n.st==='ok'?'Live alerts · forecast partial':'Not connected'}
+
+function loadSnapshot(){
+  const miss=[];
+  ALERTS=SNAP.map(([ev,f,t,cs,txt],k)=>{const a={id:'s'+k,ev,lv:alertLevel(ev),from:new Date(f.replace('Z',':00Z')),to:new Date(t.replace('Z',':00Z')),area:txt,cty:new Set(),sts:new Set(),geom:null,zones:[],exact:false};
+    cs.split(';').filter(Boolean).forEach(part=>{const [ab,list]=part.split(':');a.sts.add(ab);list.split('|').forEach(n=>{const c=CBY[ab+':'+norm(n)];if(c)a.cty.add(c.fips);else miss.push(ab+':'+n)})});a.sts=[...a.sts];return a});
+  if(miss.length)console.info('Snapshot counties not matched:',miss.join(', '));
+  const expired=(Date.now()-new Date(SNAP_TIME))/36e5>12;if(expired)ALERTS=[];
+  MODE='snapshot';T0=new Date();T0.setMinutes(0,0,0);
+  const age=(Date.now()-new Date(SNAP_TIME))/36e5;
+  $('#banner').hidden=false;
+  $('#bannertxt').innerHTML=expired?`The saved NWS list from ${esc(fmt(new Date(SNAP_TIME)))} has <b>expired</b> and is no longer shown. Every county is grey (no data). Open <b>weather-risk-map.html</b> in Chrome, Edge or Safari for live data.`:`This is <b>not live</b>. It is the official NWS warning list saved at ${esc(fmt(new Date(SNAP_TIME)))}${age>=1?`, <b>${age<48?Math.round(age)+' hours':Math.round(age/24)+' days'} ago</b>`:''}. It has no forecast, so counties without a listed alert are grey (no data), not green. Open <b>weather-risk-map.html</b> in Chrome, Edge or Safari for live NWS alerts and county forecasts.`;
+  srcRender();HOUR=0;$('#hour').value=0;compute();paint()}
+
+/* ---------- live: NWS ---------- */
+function rewind(g0){const g=JSON.parse(JSON.stringify(g0)),fix=rs=>rs.map(r=>r.slice().reverse());
+  if(g.type==='Polygon'&&d3.geoArea(g)>2*Math.PI)g.coordinates=fix(g.coordinates);
+  if(g.type==='MultiPolygon')g.coordinates=g.coordinates.map(pc=>d3.geoArea({type:'Polygon',coordinates:pc})>2*Math.PI?fix(pc):pc);return g}
+async function fetchAlerts(){
+  const r=await fetch('https://api.weather.gov/alerts/active?status=actual',{headers:{Accept:'application/geo+json'}});
+  if(!r.ok)throw new Error('NWS '+r.status);const j=await r.json(),list=[];
+  (j.features||[]).forEach(f=>{const p=f.properties||{},lv=alertLevel(p.event||'',(p.description||'')+' '+(p.instruction||'')+' '+(p.headline||''));if(lv<0||p.messageType==='Cancel')return;
+    const same=((p.geocode&&p.geocode.SAME)||[]).map(s=>String(s).slice(-5)).filter(x=>CIDX[x]);if(!same.length)return;
+    const geom=f.geometry?rewind(f.geometry):null;
+    list.push({id:p.id||f.id,ev:p.event,lv,from:new Date(p.onset||p.effective||p.sent),to:new Date(p.ends||p.expires),sent:new Date(p.sent),area:(p.headline?p.headline+'. ':'')+(p.areaDesc||''),desc:(p.description||'').split('\n\n').find(x=>/WHAT/.test(x))||'',
+      cty:new Set(same),sts:[...new Set(same.map(x=>CIDX[x].ab))],geom,bb:geom?d3.geoBounds(geom):null,zones:p.affectedZones||[],exact:!!geom})});
+  return list}
+const ZC=new Map();
+async function loadShapes2(){const urls=[...new Set(ALERTS.filter(a=>!a.geom).flatMap(a=>a.zones))].filter(u=>!ZC.has(u)&&/^https:\/\/api\.weather\.gov\/zones\//.test(u));
+  SRC.zones.total=urls.length;SRC.zones.done=0;srcRender();const q=urls.slice();
+  async function worker(){while(q.length){const u=q.shift();let g=null;try{const r=await fetch(u,{headers:{Accept:'application/geo+json'}});if(r.ok){const j=await r.json();if(j.geometry)g=rewind(j.geometry)}}catch(e){}
+    ZC.set(u,g);SRC.zones.done++;if(SRC.zones.done%20===0||SRC.zones.done===SRC.zones.total){attach();compute();paint();srcRender()}}}
+  if(urls.length)await Promise.all(Array.from({length:6},worker));attach();compute();paint();srcRender()}
+function attach(){ALERTS.forEach(a=>{if(a.geom||!a.zones.length)return;const gs=a.zones.map(u=>ZC.get(u));if(gs.some(g=>g===undefined||g===null))return;
+  a.geom={type:'GeometryCollection',geometries:gs};a.bb=d3.geoBounds(a.geom);a.exact=true})}
+async function refreshAlerts(){try{const a=await fetchAlerts();ALERTS=a;MODE='live';SRC.nws={st:'ok',at:new Date(),count:a.length};COV.clear();$('#banner').hidden=true;attach();compute();paint();srcRender();loadShapes2()}
+  catch(e){console.info('Weather services not reachable from this page (preview sandbox or offline):',e.message);if(MODE==='live'){SRC.nws={...SRC.nws,st:'bad'};compute();paint();srcRender()}else throw e}}
+
+/* ---------- live: Open-Meteo forecast ----------
+   Model: Open-Meteo "GFS Seamless" (ncep_gfs_seamless): NOAA GFS blended with NOAA's high-resolution RRFS over North America.
+   It is NOT HRRR. The label shown on the page is the identifier actually accepted by the API.
+   Budget (Open-Meteo free terms: under 600 calls/min, 5,000/hour, 10,000/day, non-commercial only). Each location is
+   counted as one call here to stay on the safe side. A full run is reused from browser storage for 3 hours. */
+const VARS='temperature_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility';
+const MODELS=[['ncep_gfs_seamless','NOAA GFS Seamless (GFS + RRFS)'],['gfs_seamless','NOAA GFS Seamless'],['','Open-Meteo best match']];
+const LIM={min:540,hour:4500,day:9000},CACHE_H=3;
+const KEY=()=>{try{return localStorage.getItem('wx-om-key')||''}catch(e){return ''}};
+function usage(){const d=new Date(),k='wx-om-'+d.toISOString().slice(0,10),kh='wx-omh-'+d.toISOString().slice(0,13);let day=0,hour=0;try{day=+localStorage.getItem(k)||0;hour=+localStorage.getItem(kh)||0}catch(e){}return{k,kh,day,hour}}
+function spend(n){const u=usage();try{localStorage.setItem(u.k,u.day+n);localStorage.setItem(u.kh,u.hour+n)}catch(e){}}
+// IndexedDB cache so reopening the page does not spend the daily allowance again
+function idb(){return new Promise((res,rej)=>{try{const q=indexedDB.open('wx-risk-map',1);q.onupgradeneeded=()=>q.result.createObjectStore('fc');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
+async function cacheGet(){try{const db=await idb();return await new Promise(r=>{const g=db.transaction('fc').objectStore('fc').get('v1');g.onsuccess=()=>r(g.result||null);g.onerror=()=>r(null)})}catch(e){return null}}
+async function cachePut(v){try{const db=await idb();db.transaction('fc','readwrite').objectStore('fc').put(v,'v1')}catch(e){}}
+const F_ORDER=['t','p','s','c','g','ws','wd','vis'];
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)}
+const PT_HASH=hashStr(pts.map(p=>p.lon.toFixed(3)+','+p.lat.toFixed(3)).join(';')+'|'+VARS+'|'+FETCH_H+'|v3');
+function pack(){const n=pts.length,first=new Float64Array(n).fill(NaN),elev=new Float32Array(n).fill(NaN),data=new Float32Array(n*FETCH_H*8).fill(NaN);
+  FC.forEach((F,i)=>{if(!F)return;first[i]=F.first.getTime();elev[i]=F.elev;F.h.forEach((w,h)=>{if(h>=FETCH_H)return;F_ORDER.forEach((k,j)=>{const v=w[k];data[(i*FETCH_H+h)*8+j]=v==null?NaN:v})})});
+  return{first,elev,data,n}}
+function unpack(c){for(let i=0;i<c.n;i++){if(isNaN(c.first[i]))continue;const h=[];for(let k=0;k<FETCH_H;k++){const o={};F_ORDER.forEach((f,j)=>{const v=c.data[(i*FETCH_H+k)*8+j];o[f]=isNaN(v)?null:v});h.push(o)}FC[i]={first:new Date(c.first[i]),elev:c.elev[i],h}}}
+// model run (issue) times, when Open-Meteo publishes them for the underlying NOAA models
+async function modelRuns(){const out=[];for(const [id,nm] of [['ncep_gfs013','GFS'],['ncep_rrfs_north_america','RRFS']]){try{const r=await fetch('https://api.open-meteo.com/data/'+id+'/static/meta.json');if(r.ok){const j=await r.json();if(j.last_run_initialisation_time)out.push(nm+' run '+new Date(j.last_run_initialisation_time*1000).toISOString().slice(5,16).replace('T',' ')+' UTC')}}catch(e){}}
+  SRC.runs=out.length?out.join(', '):'model run time not published'}
+// one forecast location is accepted only if it passes every check
+// Open-Meteo answers with the centre of the model grid cell it used. The coarsest grid in GFS Seamless is GFS 0.25 deg,
+// whose cell centre is at most ~0.125 deg away on each axis; 0.2 deg allows for that plus rounding, about 14 miles of latitude.
+const GRID_TOL=0.2;
+const REQ=['time','temperature_2m','precipitation','snowfall','weather_code','wind_speed_10m','wind_gusts_10m','wind_direction_10m','visibility'];
+function validLoc(loc,p){const h=loc&&loc.hourly;if(!h)return 'no hourly block';
+  for(const k of REQ)if(!Array.isArray(h[k])||h[k].length!==h.time.length)return 'missing '+k;
+  if(h.time.length<FETCH_H)return `only ${h.time.length} of ${FETCH_H} hours`;
+  if(typeof loc.latitude!=='number'||Math.abs(loc.latitude-p.lat)>GRID_TOL||Math.abs(((loc.longitude-p.lon+540)%360)-180)>GRID_TOL)return 'coordinates do not match';
+  if([h.temperature_2m[0],h.precipitation[0],h.wind_gusts_10m[0],h.wind_speed_10m[0],h.weather_code[0]].some(v=>v==null))return 'first hour empty';
+  return ''}
+function toF(loc){const h=loc.hourly;return{first:new Date(h.time[0]+'Z'),elev:loc.elevation,h:h.time.map((t,m)=>({t:h.temperature_2m[m],p:h.precipitation[m]==null?null:h.precipitation[m]/25.4,s:h.snowfall[m]==null?null:h.snowfall[m]/2.54,c:h.weather_code[m],g:h.wind_gusts_10m[m],ws:h.wind_speed_10m[m],wd:h.wind_direction_10m[m],vis:h.visibility[m]}))}}
+let MI=0;
+async function fetchBatch(ch,key){const host=key?'https://customer-api.open-meteo.com':'https://api.open-meteo.com';
+  const url=()=>host+'/v1/forecast?latitude='+ch.map(p=>p.lat.toFixed(3)).join(',')+'&longitude='+ch.map(p=>p.lon.toFixed(3)).join(',')+`&hourly=${VARS}&forecast_hours=${FETCH_H}&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=GMT`+(MODELS[MI][0]?'&models='+MODELS[MI][0]:'')+(key?'&apikey='+encodeURIComponent(key):'');
+  let r,tries=0;
+  while(true){try{r=await fetch(url())}catch(e){r=null}
+    if(r&&r.status===400&&MI<MODELS.length-1){MI++;continue}
+    if(r&&r.ok)break;tries++;if(tries>=4)break;await sleep(r&&r.status===429?62000:5000)}
+  if(!key)spend(ch.length);
+  if(!(r&&r.ok))return ch.map(()=>null);
+  let j;try{j=await r.json()}catch(e){return ch.map(()=>null)}if(!Array.isArray(j))j=[j];
+  if(j.length!==ch.length){SRC.fc.bad=(SRC.fc.bad||0)+ch.length;SRC.fc.why='response had '+j.length+' locations for '+ch.length+' requested';return ch.map(()=>null)}
+  return j.map((loc,n)=>{const why=validLoc(loc,ch[n]);if(why){SRC.fc.bad=(SRC.fc.bad||0)+1;SRC.fc.why=why;return null}return toF(loc)})}
+async function fetchForecast(force){
+  if(!force){const c=await cacheGet();
+    if(c&&c.hash===PT_HASH&&c.n===pts.length&&c.model===MODELS[0][1]&&Date.now()-c.at<CACHE_H*36e5&&c.done>=pts.length){unpack(c);SRC.fc={st:'ok',done:c.done,at:new Date(c.at),cached:true};SRC.model=c.model;SRC.runs=c.runs||'';compute();paint();srcRender();loadFocus();return}}
+  const key=KEY();SRC.fc={st:'wait',done:0};SRC.runs='';srcRender();MI=0;modelRuns().then(srcRender);
+  for(let i=0;i<FC.length;i++)FC[i]=undefined;XP.length=0;XFC.clear();counties.forEach(f=>{f.xp=null});SRC.focus=null;
+  const order=pts.map(p=>p.i).sort((a,b)=>(R[pts[b].f]?R[pts[b].f].al.length:0)-(R[pts[a].f]?R[pts[a].f].al.length:0));
+  let got=0;
+  for(let k=0;k<order.length;k+=100){const ch=order.slice(k,k+100).map(i=>pts[i]),t0=performance.now();
+    if(!key){const u=usage();if(u.day+ch.length>LIM.day||u.hour+ch.length>LIM.hour){SRC.fc.budget=u.day+ch.length>LIM.day?'day':'hour';break}}
+    const res=await fetchBatch(ch,key);
+    res.forEach((F,n)=>{if(F){FC[ch[n].i]=F;got++}});
+    SRC.fc.done=got;if(res.some(Boolean)){SRC.fc.at=new Date();SRC.model=MODELS[MI][1]}
+    compute();paint();srcRender();
+    if(k+100<order.length)await sleep(Math.max(0,(key?1500:10500)-(performance.now()-t0)))}
+  SRC.fc.st=got>=pts.length?'ok':got?'wait':'bad';srcRender();
+  if(got>=pts.length&&MI===0)cachePut({...pack(),hash:PT_HASH,at:Date.now(),done:got,model:SRC.model,runs:SRC.runs});
+  loadFocus()}
+/* denser sampling where it matters: every 0.3 degree inside counties under an NWS alert or rated caution / no-go.
+   These points can only add hazards; they are never required for GO. Capped to stay inside the budget. */
+const XP=[],XFC=new Map();
+async function loadFocus(){const key=KEY(),t=tNow(),seen=new Set(XP.map(p=>p.lon.toFixed(2)+','+p.lat.toFixed(2)));
+  const want=counties.filter(f=>R[f.i]&&(R[f.i].l>0)).sort((a,b)=>R[b.i].l-R[a.i].l);const add=[];
+  for(const f of want){const [[x0,y0],[x1,y1]]=f.bb,st=.3;for(let lat=y0+st/2;lat<y1;lat+=st)for(let lon=x0+st/2;lon<x1;lon+=st){const k=lon.toFixed(2)+','+lat.toFixed(2);if(seen.has(k)||!d3.geoContains(f,[lon,lat]))continue;
+      if(f.pts.some(i=>Math.abs(pts[i].lon-lon)<.15&&Math.abs(pts[i].lat-lat)<.15))continue;seen.add(k);add.push({lon,lat,f:f.i})}
+    if(add.length>=1500)break}
+  if(!add.length)return;const cap=key?add.length:Math.max(0,Math.min(add.length,LIM.day-usage().day-500,LIM.hour-usage().hour-200));
+  const list=add.slice(0,cap);SRC.focus={total:list.length,done:0};srcRender();
+  for(let k=0;k<list.length;k+=100){const ch=list.slice(k,k+100),t0=performance.now();const res=await fetchBatch(ch,key);
+    res.forEach((F,n)=>{const p=ch[n];XP.push(p);const f=counties[p.f];(f.xp||(f.xp=[])).push(XP.length-1);if(F)XFC.set(XP.length-1,F)});SRC.focus.done+=ch.length;compute();paint();srcRender();
+    if(k+100<list.length)await sleep(Math.max(0,(key?1500:10500)-(performance.now()-t0)))}}
+function fcFrom(F,h){if(!F)return null;const k=Math.round((T0.getTime()+h*3600e3-F.first.getTime())/3600e3);const w=F.h[k];if(!w||w.t==null||w.g==null||w.ws==null||w.c==null||w.p==null||w.s==null)return null;
+  // Open-Meteo precipitation is the total for the PRECEDING hour, so the next 6 hours are indices k+1..k+6
+  let rain6=0,n6=0;for(let m=k+1;m<=k+6&&m<F.h.length;m++){if(F.h[m].p!=null){rain6+=F.h[m].p;n6++}}
+  if(n6<6)return null; // incomplete 6-hour window: treat the hour as no data, never as a partial total
+  // and the last 3 hours are the values ending at k-2, k-1 and k
+  let prev3=0;for(let m=Math.max(0,k-2);m<=k;m++)prev3+=(F.h[m].p||0);
+  return{w,rain6,prev3,elev:F.elev}}
+const fcAt=(i,h)=>fcFrom(FC[i],h);
+
+let liveStarted=false;
+async function loadLive(){$('#sweep').classList.remove('hide');$('#loadmsg').textContent='Contacting the National Weather Service…';SRC.nws={st:'wait'};srcRender();
+  try{await refreshAlerts()}catch(e){$('#sweep').classList.add('hide');SRC.nws={st:'bad'};if(MODE!=='live')loadSnapshot();return}
+  $('#sweep').classList.add('hide');T0=new Date();T0.setMinutes(0,0,0);
+  if(!liveStarted){liveStarted=true;setInterval(refreshAlerts,5*60*1000);setInterval(()=>{if(!fcBusy)runForecast(true)},6*60*60*1000)}
+  if(!fcBusy)runForecast(false)}
+let fcBusy=false;async function runForecast(force){fcBusy=true;try{await fetchForecast(force)}finally{fcBusy=false}}
+
+/* ---------- compute ---------- */
+const tAt=h=>new Date(T0.getTime()+h*3600e3);
+const tNow=()=>HOUR===0?new Date():tAt(HOUR); // alerts are checked against the real current time at 'Now'
+const alertsFresh=()=>SRC.nws.st==='ok'&&SRC.nws.at instanceof Date&&Date.now()-SRC.nws.at.getTime()<15*60e3;
+const active=(a,t)=>t>=new Date(a.from.getTime()-30*60e3)&&t<=a.to;
+function compute(){const t=tNow();
+  R=counties.map(f=>{let fl=-1,r=[],w=null,worst=-1,have=0;
+    if(MODE==='live')f.pts.forEach(i=>{const x=fcAt(i,HOUR);if(!x)return;have++;const q=rate(x.w,x.rain6,x.prev3,x.elev);if(q.l>worst){worst=q.l;r=q.r;w=x.w}});
+    // hazards found at any point count; GO only if EVERY point loaded and NWS alerts are fresh
+    if(MODE==='live'&&f.xp)f.xp.forEach(j=>{const x=fcFrom(XFC.get(j),HOUR);if(!x)return;const q=rate(x.w,x.rain6,x.prev3,x.elev);if(q.l>worst&&q.l>0){worst=q.l;r=q.r.map(s=>s+' (dense check)');w=x.w}});
+    if(have&&worst>0)fl=worst;else if(worst>0)fl=worst;else if(have===f.pts.length&&have>0&&alertsFresh())fl=0;
+    return{fl,cover:have/f.pts.length,have,al:[],r,w,l:fl}});
+  ALERTS.forEach(a=>{if(!active(a,t))return;a.cty.forEach(fp=>{const f=CIDX[fp];if(!f)return;const r=R[f.i];r.al.push(a);if(a.lv>r.l)r.l=a.lv;if(!a.exact&&a.lv>r.fl)r.fl=a.lv})});
+  R.forEach(r=>r.al.sort((x,y)=>y.lv-x.lv));
+  SR={};states.forEach(f=>{const s=ST[f.ab];let l=-1,n={'-1':0,0:0,1:0,2:0};s.cty.forEach(c=>{const v=R[c.i].l;n[v]++;if(v>l)l=v});SR[f.ab]={l,n}})}
+
+/* ---------- partial coverage: share of a county inside an exact alert area ---------- */
+const COV=new Map();
+function coverage(f,a){if(!a.exact)return null;const key=f.fips+'|'+a.id;if(COV.has(key))return COV.get(key);
+  const [[x0,y0],[x1,y1]]=f.bb,n=9;let tot=0,inn=0;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const p=[x0+(i+.5)*(x1-x0)/n,y0+(j+.5)*(y1-y0)/n];if(!d3.geoContains(f,p))continue;tot++;if(d3.geoContains(a.geom,p))inn++}
+  const v=tot?Math.round(100*inn/tot):null;COV.set(key,v);return v}
+const covTxt=v=>v==null?'':v>=95?'whole county':v<=5?'edge of county':`about ${v}% of county`;
+
+/* ---------- paint ---------- */
+function paint(){try{paint0()}catch(e){console.error(e);window.__wxShow&&__wxShow('Drawing error: '+e.message)}}
+function paint0(){const t=tNow();
+  cty.attr('class',(f,i)=>'cty l'+R[i].l+(R[i].l<0?' nd':'')+(R[i].l>R[i].fl?' part':'')+(R[i].al.some(a=>!a.exact&&/Tornado Warning/.test(a.ev))?' tor':''));
+  const hz=showAlerts?counties.filter(f=>R[f.i].al.some(a=>!a.exact)):[];
+  gHatch.selectAll('path').data(hz,f=>f.fips).join('path').attr('class',f=>'hz l'+Math.max(...R[f.i].al.filter(a=>!a.exact).map(a=>a.lv))).attr('d',path);
+  const tor=counties.filter(f=>R[f.i].al.some(a=>/Tornado Warning/.test(a.ev))&&isFinite(f.cx));
+  gRing.selectAll('g').data(tor,f=>f.fips).join(en=>{const g=en.append('g').attr('class','tring').attr('transform',f=>`translate(${f.cx},${f.cy})`);[0,1,2].forEach(k=>g.append('circle').attr('r',4).style('animation-delay',k*.6+'s'));g.append('circle').attr('class','core').attr('r',2.6);return g});
+  const polys=MODE==='live'?ALERTS.filter(a=>a.exact&&active(a,t)).sort((x,y)=>x.lv-y.lv||(/Tornado W/.test(x.ev)?1:0)-(/Tornado W/.test(y.ev)?1:0)):[];
+  gPoly.selectAll('path').data(polys,a=>a.id).join('path').attr('class',a=>'ap l'+a.lv+(/Tornado Warning/.test(a.ev)?' tor':'')).attr('d',a=>path(a.geom));
+  const c={'-1':0,0:0,1:0,2:0},cc={'-1':0,0:0,1:0,2:0};states.forEach(f=>{c[SR[f.ab].l]++;for(const k in cc)cc[k]+=SR[f.ab].n[k]});
+  [0,1,2].forEach(k=>tween($('#n'+k),c[k]));
+  $('#regsum').innerHTML=`Counties: <b style="color:var(--no)">${cc[2]}</b> no-go · <b style="color:var(--ca)">${cc[1]}</b> caution · <b style="color:var(--go)">${cc[0]}</b> go · <b>${cc[-1]}</b> no data, of ${counties.length}. ${c[-1]?`${c[-1]} state${c[-1]>1?'s':''} without data.`:''} County ratings use any part of the county; the map shows exact NWS areas.`;
+  $('#when').innerHTML=(HOUR?'+'+HOUR+' h':'Now')+'<small>'+(HOUR?'forecast valid ':'')+esc(fmt(t))+'</small>';
+  $('#hour').style.setProperty('--p',(HOUR/(HOURS-1)*100)+'%');
+  renderPick();renderDetail();renderAlerts()}
+function tween(el,to){const from=+el.textContent||0;if(RM||from===to){el.textContent=to;return}const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/600);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)})(t0)}
+
+/* ---------- panel ---------- */
+const chip=l=>`<span class="chip l${l}${l<0?' nd':''}">${LV[l]}</span>`;
+function renderPick(){const sel=$('#pick'),cur=sel.value;
+  sel.innerHTML='<option value="">Choose a state (worst first)…</option>'+states.slice().sort((a,b)=>SR[b.ab].l-SR[a.ab].l||SR[b.ab].n[2]-SR[a.ab].n[2]||SR[b.ab].n[1]-SR[a.ab].n[1]||a.nm.localeCompare(b.nm)).map(f=>{const s=SR[f.ab];return `<option value="${f.ab}">${esc(f.nm)} · ${LV[s.l]}${s.n[2]||s.n[1]?` (${s.n[2]} no-go, ${s.n[1]} caution)`:''}</option>`}).join('');sel.value=cur}
+const vlink=ll=>`https://www.ventusky.com/?p=${ll[1].toFixed(2)};${ll[0].toFixed(2)};8&l=radar`;
+const nwslink=ll=>`https://forecast.weather.gov/MapClick.php?lat=${ll[1].toFixed(3)}&lon=${ll[0].toFixed(3)}`;
+function alertLine(a){return `<li class="l${a.lv}"><b>${esc(a.ev)}</b>${esc(a.area).slice(0,260)}${a.desc?'<br>'+esc(a.desc.replace(/\s+/g,' ').slice(0,240)):''}<br><small>${a.from>new Date()?'From '+esc(fmt(a.from))+' · ':''}Until ${esc(fmt(a.to))}${a.sent&&!isNaN(a.sent)?' · issued '+esc(hm(a.sent)):''} · ${a.cty.size} count${a.cty.size>1?'ies':'y'} · ${esc(a.sts.join(', '))}${a.exact?' · exact area on map':''}</small></li>`}
+function renderDetail(){const el=$('#detail');if(!selected){el.innerHTML='';return}const s=ST[selected],sr=SR[selected],t=tAt(HOUR);
+  const list=s.cty.slice().sort((a,b)=>R[b.i].l-R[a.i].l||R[b.i].al.length-R[a.i].al.length||a.nm.localeCompare(b.nm));
+  const bad=list.filter(f=>R[f.i].l>0),nd=list.filter(f=>R[f.i].l<0).length,good=list.filter(f=>R[f.i].l===0).length;
+  const sAl=ALERTS.filter(a=>active(a,t)&&a.sts.includes(selected));
+  el.innerHTML=`<div class="card"><h3>${esc(s.f.nm)} ${chip(sr.l)}</h3><div class="sub">${list.length} counties: <b>${sr.n[2]}</b> no-go · <b>${sr.n[1]}</b> caution · <b>${sr.n[0]}</b> go · <b>${nd}</b> no data</div>
+   <div class="sub"><a href="https://www.fhwa.dot.gov/trafficinfo/" target="_blank" rel="noopener noreferrer">Road closures: ${esc(s.f.nm)} 511 / DOT links</a></div>
+   ${bad.length?`<ul class="reg">${bad.map(f=>{const r=R[f.i];const al=r.al.map(a=>a.ev+(a.exact?' ('+covTxt(coverage(f,a))+')':''));return `<li data-f="${f.fips}">${chip(r.l)}<span class="nm">${esc(f.nm)}</span><a href="${vlink(f.ll)}" target="_blank" rel="noopener noreferrer">Ventusky</a><span class="why">${esc([...new Set(al)].concat(r.r).slice(0,4).join(' · '))}${r.w?` — ${Math.round(r.w.t)}°F, wind ${Math.round(r.w.ws)} / gusts ${Math.round(r.w.g)} mph`:''} · <a href="${nwslink(f.ll)}" target="_blank" rel="noopener noreferrer">NWS forecast</a></span></li>`}).join('')}</ul>`:''}
+   <p class="sub">${good?`${good} ${good>1?'counties':'county'} rated GO: live NWS alerts and the forecast for every point checked, no hazard found.`:''} ${nd?`${nd} ${nd>1?'counties have':'county has'} no data${MODE==='snapshot'?' (saved list only, no forecast)':' yet'}.`:''}</p>
+   ${sAl.length?`<h2 style="margin-top:12px">Alerts in ${esc(s.f.nm)}</h2><ul class="alerts">${sAl.map(alertLine).join('')}</ul>`:''}</div>`;
+  el.querySelectorAll('.reg li').forEach(li=>{const f=CIDX[li.dataset.f];li.addEventListener('mouseenter',()=>hl(f));li.addEventListener('mouseleave',()=>hl(null));li.addEventListener('click',e=>{if(!e.target.closest('a'))zoomTo(f)})})}
+function renderAlerts(){const t=tNow(),act=ALERTS.filter(a=>active(a,t)).sort((a,b)=>b.lv-a.lv||a.to-b.to);
+  $('#alerts').innerHTML=act.length?act.slice(0,60).map(alertLine).join('')+(act.length>60?`<li class="empty">+${act.length-60} more. Pick a state to see them.</li>`:''):'<li class="empty">No truck-relevant warnings or advisories at this hour.</li>'}
+$('#pick').addEventListener('change',e=>selectState(e.target.value||null));
+function selectState(ab){selected=ab;gSel.selectAll('path.selst').data(ab?[ST[ab].f]:[]).join('path').attr('class','selst').attr('d',path);zoomTo(ab?ST[ab].f:null);renderDetail()}
+$('#reset').addEventListener('click',()=>{$('#pick').value='';selectState(null)});
+function hl(f){gSel.selectAll('path.hlc').data(f?[f]:[]).join('path').attr('class','hlc').attr('d',path)}
+
+/* ---------- tooltip with exact point check ---------- */
+const tip=$('#tip'),box=$('#mapbox');
+function atPoint(e){const [x,y]=d3.pointer(e,world.node()),ll=proj.invert([x,y]);if(!ll)return null;const t=tNow();
+  return ALERTS.filter(a=>a.exact&&active(a,t)&&a.bb&&ll[0]>=a.bb[0][0]-.01&&ll[0]<=a.bb[1][0]+.01&&ll[1]>=a.bb[0][1]-.01&&ll[1]<=a.bb[1][1]+.01&&d3.geoContains(a.geom,ll)).sort((p,q)=>q.lv-p.lv)}
+function tipHTML(f,pt){const r=R[f.i],w=r.w;
+  return `<h4>${esc(f.nm)}, ${f.ab}</h4><div>County rating ${chip(r.l)}</div>
+  ${pt?`<div style="margin-top:6px"><b>At the pointer:</b> ${pt.length?pt.slice(0,3).map(a=>`<span style="color:${a.lv===2?'#ff9ea0':'#ffd38a'}">${esc(a.ev)}</span> until ${esc(hm(a.to))}`).join('; '):'outside all exact NWS alert areas'}</div>`:''}
+  ${r.al.length?`<div style="margin-top:6px;font-weight:700">Alerts touching this county:</div><ul>${r.al.slice(0,4).map(a=>`<li><b>${esc(a.ev)}</b> until ${esc(fmt(a.to))}${a.exact?` · ${esc(covTxt(coverage(f,a)))}`:''}<br><span style="color:var(--muted)">${esc(a.area.slice(0,130))}${a.area.length>130?'…':''}</span></li>`).join('')}</ul>`:`<div style="margin-top:6px;color:var(--muted)">No NWS alert touches this county at this hour${MODE==='snapshot'?' in the saved list':''}.</div>`}
+  ${w?`<div class="kv" style="margin-top:8px"><span>Forecast</span><b>${esc(WX[w.c]||'—')}</b><span>Temp</span><b>${Math.round(w.t)}°F</b><span>Wind / gusts</span><b>${Math.round(w.ws)} / ${Math.round(w.g)} mph</b><span>Precip</span><b>${w.p.toFixed(2)} in/h${w.s>=0.04?' · snow '+w.s.toFixed(1)+' in/h':''}</b><span>Visibility</span><b>${w.vis==null?'—':(w.vis/1609).toFixed(1)+' mi'}</b></div>
+   <div style="margin-top:4px;color:var(--muted);font-size:12px">Worst of ${r.have} of ${f.pts.length} forecast point${f.pts.length>1?'s':''} in this county${r.cover<1?' (PARTIAL: rated NO DATA unless a hazard is found)':''}. Model forecast valid ${esc(fmt(tAt(HOUR)))}, not a station observation.</div>${r.r.length?`<div style="margin-top:4px;color:#ffd38a">${esc(r.r.join(' · '))}</div>`:''}`:
+   `<div style="margin-top:8px;color:var(--muted)">${MODE==='snapshot'?'No forecast in the saved version.':'Forecast for this county not loaded yet.'}</div>`}`}
+function placeTip(cx,cy){const b=box.getBoundingClientRect();let x=cx-b.left+16,y=cy-b.top+16;if(x+tip.offsetWidth>b.width-8)x=cx-b.left-tip.offsetWidth-16;if(y+tip.offsetHeight>b.height-8)y=Math.max(8,cy-b.top-tip.offsetHeight-16);tip.style.left=x+'px';tip.style.top=y+'px'}
+cty.on('mousemove',(e,f)=>{tip.innerHTML=tipHTML(f,MODE==='live'?atPoint(e):null);tip.classList.add('on');placeTip(e.clientX,e.clientY);hl(f)}).on('mouseleave',()=>{tip.classList.remove('on');hl(null)}).on('click',(e,f)=>selectState(selected===f.ab?null:f.ab));
+
+/* ---------- time ---------- */
+const hr=$('#hour');hr.max=HOURS-1;let playT=null;
+hr.addEventListener('input',()=>{HOUR=+hr.value;compute();paint()});
+$('#play').addEventListener('click',()=>{if(playT){clearInterval(playT);playT=null;$('#play').innerHTML='&#9654; Play 72 h';return}
+  $('#play').innerHTML='&#10074;&#10074; Pause';playT=setInterval(()=>{HOUR=(HOUR+1)%HOURS;hr.value=HOUR;compute();paint()},RM?2000:700)});
+
+/* ---------- wind streaks ---------- */
+const cv=$('#wind'),ctx=cv.getContext('2d');let P=[];
+function size(){const b=box.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);cv.width=b.width*d;cv.height=b.height*d;ctx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+function toScreen(x,y){const b=box.getBoundingClientRect(),s=Math.min(b.width/W,b.height/H),ox=(b.width-W*s)/2,oy=(b.height-H*s)/2,[tx,ty]=ZT.apply([x,y]);return[ox+tx*s,oy+ty*s]}
+const spawn=()=>{const p=pts[(Math.random()*pts.length)|0];return{x:p.x+(Math.random()-.5)*20,y:p.y+(Math.random()-.5)*20,life:40+Math.random()*70}};
+for(let i=0;i<1200;i++)P.push(spawn());
+function frame(){const b=box.getBoundingClientRect();ctx.globalCompositeOperation='destination-in';ctx.fillStyle='rgba(0,0,0,.9)';ctx.fillRect(0,0,b.width,b.height);ctx.globalCompositeOperation='source-over';
+  if(showWind&&MODE==='live'&&SRC.fc.done){ctx.lineWidth=1.1;for(const q of P){const i=delaunay.find(q.x,q.y),x=fcAt(i,HOUR);q.life--;if(!x||q.life<0){Object.assign(q,spawn());continue}const w=x.w;
+    const to=(w.wd+180)*Math.PI/180,sp=Math.min(60,w.ws)/60*1.7+.15,nx=q.x+Math.sin(to)*sp,ny=q.y-Math.cos(to)*sp,[x1,y1]=toScreen(q.x,q.y),[x2,y2]=toScreen(nx,ny);
+    ctx.strokeStyle=w.g>=55?'rgba(229,72,77,.85)':w.g>=35?'rgba(190,150,0,.8)':'rgba(47,107,255,.45)';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();q.x=nx;q.y=ny}}
+  requestAnimationFrame(frame)}
+if(!RM)requestAnimationFrame(frame);
+function tog(btn,fn){btn.addEventListener('click',()=>{const on=btn.getAttribute('aria-pressed')!=='true';btn.setAttribute('aria-pressed',on);fn(on)})}
+tog($('#tgWind'),on=>{showWind=on});tog($('#tgAlerts'),on=>{showAlerts=on;paint()});tog($('#tgLabels'),on=>{gLab.style('display',on?null:'none')});tog($('#tgSweep'),on=>{$('#scan').hidden=!on});
+
+$('#refresh').addEventListener('click',()=>{if(MODE==='live'){refreshAlerts();if(!fcBusy)runForecast(true)}else loadLive()});
+$('#omkey')&&$('#omkey').addEventListener('change',e=>{try{localStorage.setItem('wx-om-key',e.target.value.trim())}catch(x){}srcRender()});try{if($('#omkey'))$('#omkey').value=KEY()}catch(e){}
+$('#retry').addEventListener('click',loadLive);$('#closeb').addEventListener('click',()=>{$('#banner').hidden=true});
+$('#npts').textContent=pts.length.toLocaleString();
+setInterval(()=>{if(HOUR===0&&!playT){compute();paint()}},60*1000);
+loadSnapshot();$('#sweep').classList.add('hide');loadLive();
+}
+</script>
+</body>
+</html>
