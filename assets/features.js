@@ -363,7 +363,7 @@ if(hg){var IN={drv:$('#h-drv'),win:$('#h-win'),brk:$('#h-brk'),cyc:$('#h-cyc')},
   paint()}
 
 /* ---------------- confetti ---------------- */
-function confetti(x,y,n){if(RM)return;var cv=document.createElement('canvas');cv.className='ls-confetti';cv.width=innerWidth;cv.height=innerHeight;document.body.appendChild(cv);var ctx=cv.getContext('2d'),P=[],cols=['#12284a','#1f5fa6','#0e7569','#4cc3b2','#8fd8cc','#f2c230'];
+function confetti(x,y,n){if(RM)return;var cv=document.createElement('canvas');cv.className='ls-confetti';cv.width=innerWidth;cv.height=innerHeight;document.body.appendChild(cv);var ctx=cv.getContext('2d'),P=[],cols=['#10221a','#166534','#0e7569','#4cc3b2','#8fd8cc','#f2c230'];
   x=x==null?innerWidth/2:x;y=y==null?innerHeight/3:y;for(var i=0;i<(n||120);i++){var a=Math.random()*Math.PI*2,s=4+Math.random()*7;P.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-4,r:3+Math.random()*4,c:cols[i%cols.length],rot:Math.random()*6,vr:(Math.random()-.5)*.3})}
   var t0=performance.now();(function f(t){ctx.clearRect(0,0,cv.width,cv.height);P.forEach(function(p){p.vy+=0.22;p.vx*=0.99;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.c;ctx.fillRect(-p.r,-p.r/2,p.r*2,p.r);ctx.restore()});
     if(t-t0<2200)requestAnimationFrame(f);else cv.remove()})(t0)}
