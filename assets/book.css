@@ -1,11 +1,11 @@
 
-:root{--bg:#fbfaf7;--surface:#fff;--ink:#1d2433;--muted:#5d667a;--line:#e3e0d8;--brand:#0b4f6c;--brand2:#13749c;--accent:#c0cc1f;
+:root{--bg:#fbfaf7;--surface:#fff;--ink:#1d2433;--muted:#5d667a;--line:#e3e0d8;--brand:#0b4f6c;--brand2:#13749c;--accent:#d9d28a;
 --teacher:#eef5f9;--teacher-b:#0b4f6c;--example:#eef7ee;--example-b:#2e7d32;--mistakes:#fdf0ee;--mistakes-b:#c0392b;--drills:#fff7e6;--drills-b:#6f7a06;--refs:#f3f1fa;--refs-b:#5b4bb0;
 --side:300px;--top:56px;color-scheme:light}
-:root[data-theme=dark]{--bg:#12151c;--surface:#1a1f29;--ink:#e6e9f0;--muted:#9aa3b5;--line:#2b3240;--brand:#6cc3e8;--brand2:#8fd3f0;--accent:#c0cc1f;
---teacher:#16242d;--teacher-b:#6cc3e8;--example:#16261a;--example-b:#6fcf76;--mistakes:#2a1a19;--mistakes-b:#ef8a7e;--drills:#2a2415;--drills-b:#c0cc1f;--refs:#1f1d2e;--refs-b:#a99bf0;color-scheme:dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12151c;--surface:#1a1f29;--ink:#e6e9f0;--muted:#9aa3b5;--line:#2b3240;--brand:#6cc3e8;--brand2:#8fd3f0;--accent:#c0cc1f;
---teacher:#16242d;--teacher-b:#6cc3e8;--example:#16261a;--example-b:#6fcf76;--mistakes:#2a1a19;--mistakes-b:#ef8a7e;--drills:#2a2415;--drills-b:#c0cc1f;--refs:#1f1d2e;--refs-b:#a99bf0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12151c;--surface:#1a1f29;--ink:#e6e9f0;--muted:#9aa3b5;--line:#2b3240;--brand:#6cc3e8;--brand2:#8fd3f0;--accent:#d9d28a;
+--teacher:#16242d;--teacher-b:#6cc3e8;--example:#16261a;--example-b:#6fcf76;--mistakes:#2a1a19;--mistakes-b:#ef8a7e;--drills:#2a2415;--drills-b:#d9d28a;--refs:#1f1d2e;--refs-b:#a99bf0;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12151c;--surface:#1a1f29;--ink:#e6e9f0;--muted:#9aa3b5;--line:#2b3240;--brand:#6cc3e8;--brand2:#8fd3f0;--accent:#d9d28a;
+--teacher:#16242d;--teacher-b:#6cc3e8;--example:#16261a;--example-b:#6fcf76;--mistakes:#2a1a19;--mistakes-b:#ef8a7e;--drills:#2a2415;--drills-b:#d9d28a;--refs:#1f1d2e;--refs-b:#a99bf0;color-scheme:dark}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:calc(var(--top) + 16px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Georgia,"Times New Roman",serif}

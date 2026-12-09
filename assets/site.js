@@ -6,10 +6,15 @@ function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
 /* ---------- theme ---------- */
+/* the theme is kept four ways, so it survives page changes even where browser storage is blocked */
+function keepTheme(n){try{localStorage.setItem('lp-theme',n)}catch(e){}try{sessionStorage.setItem('lp-theme',n)}catch(e){}
+  try{document.cookie='lp-theme='+n+';path=/;max-age=31536000;SameSite=Lax'}catch(e){}
+  try{window.name=(window.name||'').replace(/(^|;)lp-theme=(dark|light)/g,'')+';lp-theme='+n}catch(e){}}
+keepTheme(root.getAttribute('data-theme')==='dark'?'dark':'light');
 var tb=$('#ls-theme');
 if(tb)tb.addEventListener('click',function(){
   var dark=root.getAttribute('data-theme')==='dark'||(!root.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
-  var n=dark?'light':'dark';root.setAttribute('data-theme',n);try{localStorage.setItem('lp-theme',n)}catch(e){}
+  var n=dark?'light':'dark';root.setAttribute('data-theme',n);keepTheme(n);
 });
 
 /* ---------- mobile menu ---------- */
